@@ -212,8 +212,8 @@ export const prazdna = (d) => !d.zapisy.length && !d.vahy.length && !Object.keys
 const DATUM = /^\d{4}-\d\d-\d\d$/;
 const platnyZapis = (z) => z && typeof z.nazev === 'string' && DATUM.test(z.datum) && typeof z.hodnoty?.kcal === 'number' && z.mnozstvi > 0
   && (z.zaklad === 1 || z.zaklad === 100) && z.zdroj && !/^\s*javascript:/i.test(z.zdroj.url || '');
-export const platnaData = (d) => Array.isArray(d?.zapisy) && d.zapisy.every(platnyZapis)
-  && Array.isArray(d.vahy) && d.vahy.every((v) => DATUM.test(v.datum) && v.kg > 0);
+const platnaVaha = (v) => DATUM.test(v.datum) && v.kg > 0;
+export const platnaData = (d) => Array.isArray(d?.zapisy) && d.zapisy.every(platnyZapis) && Array.isArray(d.vahy) && d.vahy.every(platnaVaha);
 
 // spojí dvě verze deníku; při shodě vyhrává ta z telefonu
 export function sluc(server, mistni) {
@@ -244,7 +244,9 @@ export async function zalohuj(tady, volej) {
       return;
     }
     const verze = stav.verze;
-    const w = await volej({ rezim: 'uloz', cas: r.cas, data: tady.data });
+    // vadný zápis neposíláme: po stažení by celá záloha neprošla kontrolou
+    const { profil, zapisy, vahy } = tady.data;
+    const w = await volej({ rezim: 'uloz', cas: r.cas, data: { profil, zapisy: zapisy.filter(platnyZapis), vahy: vahy.filter(platnaVaha) } });
     if (w.zmeneno) continue;
     stav.cas = w.cas; stav.smazat = false; stav.zmena = stav.verze !== verze;
     return;
