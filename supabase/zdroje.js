@@ -46,11 +46,12 @@ export function odkazyMcd(html) {
 
 const RADKY_MCD = { 'Tuky': 'tuky', 'Nasycené mastné kyseliny': 'nasycene', 'Sacharidy': 'sacharidy', 'Cukry': 'cukry', 'Vláknina': 'vlaknina', 'Bílkoviny': 'bilkoviny', 'Sůl': 'sul' };
 
-// Hodnoty na porci z první tabulky v kusu stránky.
-function tabulkaMcd(kus) {
+// Hodnoty z první tabulky v kusu stránky: sloupec 1 je na porci, 2 na 100 g.
+function tabulkaMcd(kus, sloupec = 1) {
   const t = kus.match(/<table[\s\S]*?<\/table>/);
   const h = prazdne();
-  for (const [jmeno, porce] of radky(t ? t[0] : '')) {
+  for (const bunky of radky(t ? t[0] : '')) {
+    const jmeno = bunky[0], porce = bunky[sloupec];
     if (jmeno === 'Energie' && porce?.endsWith('kcal')) h.kcal = cislo(porce);
     else if (Object.hasOwn(RADKY_MCD, jmeno)) h[RADKY_MCD[jmeno]] = cislo(porce);
   }
@@ -66,18 +67,18 @@ export function variantyMcd(stranka) {
   const velikosti = prepinac ? [...prepinac[1].matchAll(/<option\s+value="([\w-]+)"[^>]*>([\s\S]*?)<\/option>/g)] : [];
   if (velikosti.length < 2) {
     const hodnoty = tabulkaMcd(stranka);
-    return hodnoty ? [{ nazev, hodnoty }] : [];
+    return hodnoty ? [{ nazev, hodnoty, na100: tabulkaMcd(stranka, 2) }] : [];
   }
   const zacatky = velikosti
     .map(([, hodnota, popis]) => ({ od: stranka.search(new RegExp(`<div class="row ${hodnota}[ "]`)), popis: text(popis) }))
     .filter((z) => z.od >= 0)
     .sort((a, b) => a.od - b.od);
   return zacatky.flatMap(({ od, popis }, i) => {
-    const hodnoty = tabulkaMcd(stranka.slice(od, zacatky[i + 1]?.od));
+    const kus = stranka.slice(od, zacatky[i + 1]?.od), hodnoty = tabulkaMcd(kus);
     if (!hodnoty) return [];
     // polevy a posypky mají tabulku jen samy pro sebe
     const samostatne = popis === nazev || /poleva|posypka/i.test(popis);
-    return [{ nazev: samostatne ? popis : `${nazev}, ${popis}`, hodnoty }];
+    return [{ nazev: samostatne ? popis : `${nazev}, ${popis}`, hodnoty, na100: tabulkaMcd(kus, 2) }];
   });
 }
 
@@ -118,4 +119,13 @@ export function zAi(odpoved) {
     const gramy = vMezich(p.gramy, 3000);
     return [{ nazev, gramy: gramy ? Math.round(gramy) : 100, hodnoty }];
   });
+}
+
+// tipy od AI: jen to, co má čekaný tvar
+export function zTip(text) {
+  const tipy = JSON.parse(text).tipy;
+  const cislo = (x) => (typeof x === 'number' && x >= 0 && x < 5000 ? Math.round(x) : null);
+  return (Array.isArray(tipy) ? tipy : []).slice(0, 3)
+    .filter((t) => t && typeof t.nazev === 'string')
+    .map((t) => ({ nazev: t.nazev.slice(0, 80), postup: String(t.postup ?? '').slice(0, 300), kcal: cislo(t.kcal), bilkoviny: cislo(t.bilkoviny), cena: cislo(t.cena) }));
 }

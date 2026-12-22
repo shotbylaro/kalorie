@@ -92,6 +92,8 @@
   .cipy { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .cipy button { min-height:40px; padding:6px 14px; border-radius:999px; border:1.5px solid var(--linka); background:#fff; font-weight:600; }
   .cipy button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .ns { display:inline-grid; place-items:center; flex:none; width:22px; height:22px; border-radius:6px; font:800 13px/1 var(--kulate); font-style:normal; color:#fff; background:var(--seda); margin-right:6px; vertical-align:middle; }
+  .ns-A { background:#038141; } .ns-B { background:#85bb2f; color:var(--ink); } .ns-C { background:#fecb02; color:var(--ink); } .ns-D { background:#ee8100; color:var(--ink); } .ns-E { background:#c92a16; }
   .kroky { display:flex; gap:8px; } .kroky input { flex:1; min-width:0; text-align:center; }
   .kroky button { flex:none; width:52px; min-height:46px; border:0; border-radius:12px; background:var(--modra); color:#fff; font-size:24px; font-weight:800; }
   .odhad .kroky { grid-column:2; }
@@ -228,7 +230,7 @@
 </dialog>
 
 <script type="module">
-import { ZDROJE, cil, mesic, priznaky, skaluj, soucet } from './logika.js';
+import { ZDROJE, cil, mesic, poradi, priznaky, skaluj, soucet, znamka } from './logika.js';
 import { HODNOTY, vyber } from './supabase/zdroje.js';
 
 const $ = (id) => document.getElementById(id);
@@ -326,8 +328,9 @@ function kresliDen() {
     for (const z of moje) {
       const h = porce(z), b = tl(null, 'radek', () => otevriZapis(z));
       const nz = el('span', 'nz', z.nazev);
+      nz.prepend(stitekNS(znamka(z)));
       nz.append(el('small', null, jednotka(z) + (z.zdroj.typ === 'ai' ? ', odhad AI' : '')));
-      for (const p of priznaky(z.nazev, h)) nz.append(el('span', 'stitek', `${p.ikona} ${p.stitek}`));
+      for (const p of priznaky(z.nazev, h, z.ecka)) nz.append(el('span', 'stitek', `${p.ikona} ${p.stitek}`));
       b.append(nz, el('span', 'tecky'), el('b', null, cz(h.kcal)));
       u.append(b);
     }
@@ -351,10 +354,14 @@ function kresliDen() {
     makro('sul', c ? ` (do ${c.sul})` : '', c && s.sul > c.sul);
     if (s.chybi.length) spodek.append(el('p', 'mal', '≥ znamená, že některá položka tu hodnotu neuvádí, takže skutečnost může být vyšší.'));
     u.append(spodek);
+    u.append(odNejhorsiho(poradi(zapisy), 20));
   }
-  const vse = new Map(zapisy.flatMap((z) => priznaky(z.nazev, porce(z))).map((p) => [p.id, p]));
+  if (c && datum === den()) u.append(kartaTipu(c.kcal - s.kcal, c.bilkovinyOd - s.bilkoviny, zapisy));
+  const vse = new Map(zapisy.flatMap((z) => priznaky(z.nazev, porce(z), z.ecka)).map((p) => [p.id, p]));
   $('plet').hidden = !vse.size;
-  $('plet').replaceChildren(el('h2', null, 'Pleť a obličej'), ...[...vse.values()].map(priznakEl));
+  const skupina = (nadpis, a) => (a.length ? [el('h2', null, nadpis), ...a.map(priznakEl)] : []);
+  const vsechny = [...vse.values()];
+  $('plet').replaceChildren(...skupina('Pleť a obličej', vsechny.filter((p) => !p.ecko)), ...skupina('Éčka', vsechny.filter((p) => p.ecko)));
 }
 
 function priznakEl(p) {
@@ -387,6 +394,14 @@ function kresliMesic() {
   const vety = el('div', 'strih');
   for (const t of v.vety) vety.append(el('p', 'veta', t));
   u.append(vety);
+  const skodi = [['sul', 'Sůl'], ['cukry', 'Cukry'], ['nasycene', 'Nasycené tuky']].filter(([k]) => v.nejvic[k].length);
+  if (skodi.length) {
+    const t = el('div', 'strih');
+    t.append(el('h3', null, 'Co ti toho přidalo nejvíc'));
+    for (const [k, nazev] of skodi) t.append(el('p', 'veta', `${nazev}: ${v.nejvic[k].map(([n, g]) => `${n} (${cz(g, 1)} g)`).join(', ')}.`));
+    u.append(t);
+  }
+  if (v.poradi.length) u.append(odNejhorsiho(v.poradi, 10));
   if (v.dny.length) {
     const t = el('div', 'strih');
     t.append(el('h3', null, 'Průměr za den'));
@@ -412,6 +427,52 @@ function kresliMesic() {
 function zapisVahu(kg) {
   data.vahy = data.vahy.filter((x) => x.datum !== den());
   data.vahy.push({ datum: den(), kg });
+}
+
+// ---------- známky a tipy ----------
+const RADA = { A: 'klidně často', B: 'klidně často', C: 's mírou', D: 'jen občas', E: 'výjimečně' };
+function stitekNS(z) {
+  const i = el('i', 'ns' + (z ? ' ns-' + z : ''), z || '?');
+  i.title = z ? `Známka ${z}, ${RADA[z]}` : 'Bez známky'; i.setAttribute('aria-label', i.title);
+  return i;
+}
+function odNejhorsiho(seznam, kolik) {
+  const t = el('div', 'strih');
+  t.append(el('h3', null, 'Od nejhoršího'));
+  for (const p of seznam.slice(0, kolik)) {
+    const r = el('div', 'radek'), nz = el('span', 'nz', p.nazev);
+    nz.append(el('small', null, p.znamka ? RADA[p.znamka] : 'na známku chybí hodnoty'));
+    r.append(stitekNS(p.znamka), nz, el('span', 'tecky'), el('b', null, cz(p.kcal) + ' kcal'));
+    t.append(r);
+  }
+  const m = el('p', 'mal', 'Známka po vzoru Nutri-Score, orientačně: A nejlepší, E nejhorší. ');
+  m.append(odkaz(ZDROJE.nutriscore)); t.append(m);
+  return t;
+}
+
+// tip stojí jedno volání bezplatné AI, proto se pamatuje do dalšího jídla
+const TIP = 'kalorie-tip';
+function kartaTipu(zbyva, bilkoviny, zapisy) {
+  const t = el('div', 'strih'), klic = `${den()}:${zapisy.length}:${Math.round(zbyva / 100)}`;
+  const ukazTipy = (tipy) => t.replaceChildren(el('h3', null, 'Co si dát (odhad AI, ceny orientační)'), ...tipy.map((x) => {
+    const p = el('p', 'veta');
+    p.append(el('b', null, x.nazev), ` · asi ${x.cena ?? '?'} Kč, ${x.kcal ?? '?'} kcal, ${x.bilkoviny ?? '?'} g bílkovin`, el('small', 'mal', x.postup));
+    return p;
+  }));
+  let ulozene = null;
+  try { ulozene = JSON.parse(localStorage.getItem(TIP)); } catch { /* tip jde kdykoli získat znovu */ }
+  if (ulozene?.klic === klic) { ukazTipy(ulozene.tipy); return t; }
+  const b = tl('Co si dneska dát (levně, odhad AI)', 'btn druhe', async () => {
+    b.disabled = true; b.textContent = 'Přemýšlím…';
+    try {
+      const { tipy } = await funkce({ rezim: 'tip', kcal: Math.max(0, Math.round(zbyva)), bilkoviny: Math.max(0, Math.round(bilkoviny)), snedeno: zapisy.map((z) => z.nazev) });
+      if (!tipy.length) throw new Error('AI nic nenavrhla, zkus to znovu.');
+      try { localStorage.setItem(TIP, JSON.stringify({ klic, tipy })); } catch { /* plné úložiště: tip se jen nezapamatuje */ }
+      ukazTipy(tipy);
+    } catch (e) { b.disabled = false; b.textContent = 'Co si dneska dát (levně, odhad AI)'; t.append(el('p', 'veta spatne', e.message)); }
+  });
+  t.append(b);
+  return t;
 }
 
 // ---------- profil ----------
@@ -529,6 +590,16 @@ async function dohledej(dotaz) {
   if (!mcd.childElementCount && !ndb.childElementCount) box.prepend(jine);
 }
 
+async function doplnOff(v) {
+  try {
+    const kod = String(v.zdroj.url).split('/').pop();
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${kod}?fields=additives_tags,nutriscore_grade`);
+    const p = (await r.json()).product || {};
+    if (Array.isArray(p.additives_tags)) v.ecka = p.additives_tags.map((t) => String(t).replace(/^en:/, '').toUpperCase()).filter((t) => /^E\d{3,4}[A-Z]*$/.test(t));
+    if (/^[a-e]$/.test(p.nutriscore_grade)) v.nutri = p.nutriscore_grade.toUpperCase();
+  } catch { /* bez éček a známky jde jídlo zapsat taky */ }
+}
+
 function zOff(p) {
   const n = p.nutriments || {};
   if (typeof n['energy-kcal_100g'] !== 'number' || !p.product_name) return null;
@@ -547,7 +618,7 @@ async function nactiDetail(zdroj, id) {
     const j = await funkce({ rezim: 'detail', zdroj, id });
     const dnes = new Date().toLocaleDateString('cs-CZ');
     const popis = zdroj === 'mcd' ? `McDonald’s ČR, staženo ${dnes}` : `Na základě dat z NutriDatabaze.cz, verze ${j.verze}, ÚZEI, Praha`;
-    ukazDetail(j.varianty.map((v) => ({ nazev: v.nazev, hodnoty: v.hodnoty, zaklad: zdroj === 'mcd' ? 1 : 100, zdroj: { typ: zdroj, popis, url: j.url } })), zdroj === 'mcd' ? 1 : 100);
+    ukazDetail(j.varianty.map((v) => ({ nazev: v.nazev, hodnoty: v.hodnoty, na100: v.na100, zaklad: zdroj === 'mcd' ? 1 : 100, zdroj: { typ: zdroj, popis, url: j.url } })), zdroj === 'mcd' ? 1 : 100);
   } catch (e) { stavD(e.message); }
 }
 
@@ -571,11 +642,12 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
     return n > 0 && n <= 50 && g > 0 && n * g <= (v.zaklad === 1 ? 50 : 5000) ? Math.round(n * g * 100) / 100 : null;
   };
   const rychle = el('div', 'cipy');
-  const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal');
+  const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal'), eckaRadek = el('p', 'mal'), znamkaRadek = el('p', 'veta');
   const jidla = el('div', 'cipy');
   const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
     const m = celkem();
     const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: zvolenyDen(), jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
+    for (const k of ['ecka', 'nutri', 'na100']) if (v[k]) zapis[k] = v[k];
     if (v.zaklad !== 1) zapis.kus = cis(vstup.value);
     if (puvodni) data.zapisy = data.zapisy.map((z) => (z.id === puvodni.id ? zapis : z));
     else data.zapisy.push(zapis);
@@ -585,8 +657,11 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
     const m = celkem();
     ulozit.disabled = m === null;
     const h = skaluj(v.hodnoty, m ?? 0, v.zaklad);
+    const zn = znamka(v);
+    znamkaRadek.replaceChildren(stitekNS(zn), zn ? `Známka ${zn}: ${RADA[zn]}.` : 'Na známku chybí hodnoty.');
     hodnoty.replaceChildren(...HODNOTY.flatMap((k) => [el('span', null, NAZVY[k]), el('b', null, h[k] === null ? 'neuvedeno' : `${cz(h[k], k === 'kcal' ? 0 : 1)} ${k === 'kcal' ? 'kcal' : 'g'}`)]));
-    plet.replaceChildren(...priznaky(v.nazev, h).map(priznakEl));
+    plet.replaceChildren(...priznaky(v.nazev, h, v.ecka).map(priznakEl));
+    eckaRadek.textContent = v.zdroj.typ !== 'off' ? '' : v.ecka ? `Éčka podle Open Food Facts: ${v.ecka.join(', ') || 'žádné zadané'}.` : 'Éčka: zjišťuju nebo neuvedená.';
   };
   const nastav = () => {
     nadpis.textContent = v.nazev;
@@ -601,7 +676,7 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   const vyberJidlo = () => { for (const b of jidla.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
   jidla.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; vyberJidlo(); }); b.dataset.j = id; return b; }));
   vstup.oninput = prepocti;
-  box.replaceChildren(nadpis, volby, popisPoctu, kroky(poc, prepocti), popisek, vstup, rychle, hodnoty, plet, zdroj, jidla, ulozit);
+  box.replaceChildren(nadpis, volby, popisPoctu, kroky(poc, prepocti), popisek, vstup, rychle, znamkaRadek, hodnoty, eckaRadek, plet, zdroj, jidla, ulozit);
   if (puvodni) {
     box.append(tl('Smazat zápis', 'btn smazat', () => {
       if (!confirm(`Smazat „${puvodni.nazev}“?`)) return;
@@ -610,6 +685,8 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
     }));
   } else box.append(tl('Zpět', 'btn druhe', () => panel('hledat')));
   nastav(); vyberJidlo();
+  // éčka se dotahují až pro vybranou balenou potravinu
+  if (v.zdroj.typ === 'off' && !v.ecka) doplnOff(v).then(prepocti);
   $('pridavani').scrollTop = 0;
 }
 
