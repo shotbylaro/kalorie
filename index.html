@@ -90,9 +90,12 @@
   .cipy { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .cipy button { min-height:40px; padding:6px 14px; border-radius:999px; border:1.5px solid var(--linka); background:#fff; font-weight:600; }
   .cipy button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
-  .odhad { display:grid; grid-template-columns:auto 1fr 92px; gap:8px; align-items:center; border-bottom:1px solid var(--linka); padding:10px 0; }
+  .kroky { display:flex; gap:8px; } .kroky input { flex:1; min-width:0; text-align:center; }
+  .kroky button { flex:none; width:52px; min-height:46px; border:0; border-radius:12px; background:var(--modra); color:#fff; font-size:24px; font-weight:800; }
+  .odhad .kroky { grid-column:2; }
+  .odhad { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; border-bottom:1px solid var(--linka); padding:10px 0; }
   .odhad input[type=checkbox] { width:24px; height:24px; min-height:0; }
-  .odhad .btn { grid-column:2 / 4; min-height:38px; margin:0; padding:6px; font-size:13px; }
+  .odhad .btn { grid-column:2; min-height:38px; margin:0; padding:6px; font-size:13px; }
 
   .graf { display:flex; align-items:flex-end; gap:2px; height:150px; position:relative; margin:14px 0 4px; }
   .graf button { flex:1; min-width:0; padding:0; border:0; background:var(--linka); height:3px; border-radius:3px 3px 0 0; }
@@ -272,7 +275,23 @@ function novyDen() {
 const posledniVaha = () => [...data.vahy].sort((a, b) => a.datum.localeCompare(b.datum)).at(-1)?.kg;
 const mujCil = () => cil(data.profil, posledniVaha());
 const porce = (z) => skaluj(z.hodnoty, z.mnozstvi, z.zaklad);
-const jednotka = (z) => (z.zaklad === 1 ? `${cz(z.mnozstvi, 2)} × porce` : `${cz(z.mnozstvi)} g`);
+const jednotka = (z) => {
+  if (z.zaklad === 1) return `${cz(z.mnozstvi, 2)} × porce`;
+  const n = z.mnozstvi / z.kus;
+  return Number.isInteger(n) && n > 1 ? `${n} × ${cz(z.kus)} g` : `${cz(z.mnozstvi)} g`;
+};
+// − a + přidávají po jednom kuse; přepsané číslo určí, jak velký kus je (porce je vždy 1)
+function kroky(vstup, zaklad, kus, prepocti) {
+  let jeden = zaklad === 1 ? 1 : kus;
+  const nastav = (x) => { vstup.value = String(Math.round(x * 100) / 100).replace('.', ','); prepocti(); };
+  const posun = (smer) => { const n = (cis(vstup.value) || 0) + smer * jeden; if (n > 0) nastav(n); };
+  vstup.oninput = () => { const m = cis(vstup.value); if (zaklad !== 1 && m > 0) jeden = m; prepocti(); };
+  const radek = el('div', 'kroky');
+  const minus = tl('−', null, () => posun(-1)), plus = tl('+', null, () => posun(1));
+  minus.setAttribute('aria-label', 'Ubrat jeden'); plus.setAttribute('aria-label', 'Přidat jeden');
+  radek.append(minus, vstup, plus);
+  return { radek, kus: () => jeden, zvol: (x) => { if (zaklad !== 1) jeden = x; nastav(x); } };
+}
 
 // „≥“: část položek hodnotu neuvádí; když ji neuvádí žádná, nepíšeme nulu
 const hodnota = (k, x, chybi, cilText) => (chybi.includes(k) && !x ? 'neuvedeno' : `${chybi.includes(k) ? '≥ ' : ''}${cz(x, 1)} g${cilText}`);
@@ -533,12 +552,14 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   const popisek = el('label'); popisek.htmlFor = 'mnozstvi';
   const vstup = el('input'); vstup.id = 'mnozstvi'; vstup.inputMode = 'decimal';
   vstup.value = String(mnozstvi).replace('.', ',');
+  let pocitadlo;
   const rychle = el('div', 'cipy');
   const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal');
   const jidla = el('div', 'cipy');
   const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
     const m = cis(vstup.value);
     const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: puvodni?.datum ?? datum, jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
+    if (v.zaklad !== 1) zapis.kus = pocitadlo.kus();
     if (puvodni) data.zapisy = data.zapisy.map((z) => (z.id === puvodni.id ? zapis : z));
     else data.zapisy.push(zapis);
     uloz(); $('pridavani').close(); kresliDen();
@@ -554,7 +575,7 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   const nastav = () => {
     nadpis.textContent = v.nazev;
     popisek.textContent = v.zaklad === 1 ? 'Kolik porcí' : 'Kolik gramů (u pití ml)';
-    rychle.replaceChildren(...(v.zaklad === 1 ? [0.5, 1, 2] : [50, 100, 150, 250, 350]).map((x) => tl(cz(x, 1) + (v.zaklad === 1 ? '×' : ' g'), null, () => { vstup.value = String(x).replace('.', ','); prepocti(); })));
+    rychle.replaceChildren(...(v.zaklad === 1 ? [0.5, 1, 2] : [50, 100, 150, 250, 350]).map((x) => tl(cz(x, 1) + (v.zaklad === 1 ? '×' : ' g'), null, () => pocitadlo.zvol(x))));
     zdroj.replaceChildren('Zdroj: ');
     if (v.zdroj.url) zdroj.append(odkaz({ nazev: v.zdroj.popis, url: v.zdroj.url })); else zdroj.append(v.zdroj.popis);
     for (const b of volby.children) b.setAttribute('aria-pressed', b.textContent === v.nazev);
@@ -563,8 +584,8 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   if (varianty.length > 1) volby.append(...varianty.map((x) => tl(x.nazev, null, () => { v = x; nastav(); })));
   const vyberJidlo = () => { for (const b of jidla.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
   jidla.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; vyberJidlo(); }); b.dataset.j = id; return b; }));
-  vstup.oninput = prepocti;
-  box.replaceChildren(nadpis, volby, popisek, vstup, rychle, hodnoty, plet, zdroj, jidla, ulozit);
+  pocitadlo = kroky(vstup, v.zaklad, puvodni?.kus > 0 ? puvodni.kus : mnozstvi, prepocti);
+  box.replaceChildren(nadpis, volby, popisek, pocitadlo.radek, rychle, hodnoty, plet, zdroj, jidla, ulozit);
   if (puvodni) {
     box.append(tl('Smazat zápis', 'btn smazat', () => {
       if (!confirm(`Smazat „${puvodni.nazev}“?`)) return;
@@ -606,15 +627,15 @@ async function odhadni(telo) {
       const popis = el('div'), mal = el('small', 'mal');
       popis.append(el('b', null, p.nazev), mal);
       const g = el('input'); g.inputMode = 'numeric'; g.value = p.gramy; g.setAttribute('aria-label', 'Gramy: ' + p.nazev);
-      const prepocti = () => { mal.textContent = `asi ${cz(p.hodnoty.kcal * (cis(g.value) || 0) / 100)} kcal, gramy uprav vpravo`; };
-      g.oninput = prepocti; prepocti();
-      r.append(ano, popis, g, tl('Najít přesné hodnoty', 'btn druhe', () => { panel('hledat'); $('dotaz').value = p.nazev; kresliMoje(); dohledej(p.nazev); }));
-      return { r, ano, g, p };
+      const prepocti = () => { mal.textContent = `asi ${cz(p.hodnoty.kcal * (cis(g.value) || 0) / 100)} kcal, gramy uprav dole`; };
+      const k = kroky(g, 100, p.gramy, prepocti); prepocti();
+      r.append(ano, popis, k.radek, tl('Najít přesné hodnoty', 'btn druhe', () => { panel('hledat'); $('dotaz').value = p.nazev; kresliMoje(); dohledej(p.nazev); }));
+      return { r, ano, g, p, k };
     });
     const zapsat = tl('Zapsat označené', 'btn citron', () => {
       const vybrane = radky.filter((x) => x.ano.checked);
       if (!vybrane.length || vybrane.some((x) => !(cis(x.g.value) > 0 && cis(x.g.value) <= 5000))) { stavD('Označ aspoň jednu položku a u všech vyplň gramy.'); return; }
-      for (const { g, p } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum, jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(g.value), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
+      for (const { g, p, k } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum, jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(g.value), kus: k.kus(), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
       uloz(); $('pridavani').close(); kresliDen();
     });
     $('odhady').replaceChildren(...radky.map((x) => x.r), zapsat);
