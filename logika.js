@@ -205,3 +205,49 @@ export function mesic(zapisy, vahy, c, rm, dnes) {
   }
   return vysledek;
 }
+
+// ---------- záloha na serveru ----------
+export const prazdna = (d) => !d.zapisy.length && !d.vahy.length && !Object.keys(d.profil || {}).length;
+
+const DATUM = /^\d{4}-\d\d-\d\d$/;
+const platnyZapis = (z) => z && typeof z.nazev === 'string' && DATUM.test(z.datum) && typeof z.hodnoty?.kcal === 'number' && z.mnozstvi > 0
+  && (z.zaklad === 1 || z.zaklad === 100) && z.zdroj && !/^\s*javascript:/i.test(z.zdroj.url || '');
+export const platnaData = (d) => Array.isArray(d?.zapisy) && d.zapisy.every(platnyZapis)
+  && Array.isArray(d.vahy) && d.vahy.every((v) => DATUM.test(v.datum) && v.kg > 0);
+
+// spojí dvě verze deníku; při shodě vyhrává ta z telefonu
+export function sluc(server, mistni) {
+  const spoj = (a, b, klic) => [...new Map([...a, ...b].map((x) => [x[klic], x])).values()];
+  const vyplnene = Object.fromEntries(Object.entries(mistni.profil || {}).filter(([, x]) => x !== null && x !== ''));
+  return {
+    profil: { ...server.profil, ...vyplnene },
+    zapisy: spoj(server.zapisy, mistni.zapisy, 'id'),
+    vahy: spoj(server.vahy, mistni.vahy, 'datum').sort((a, b) => a.datum.localeCompare(b.datum)),
+  };
+}
+
+// Jedno kolo zálohy. `tady.data` je deník v telefonu, `tady.stav` je {cas, zmena, smazat, verze}.
+// shortcut: po souběžné úpravě na dvou zařízeních se smazaný zápis může vrátit; řešením by byly značky o smazání.
+export async function zalohuj(tady, volej) {
+  for (let pokus = 0; pokus < 3; pokus++) {
+    const r = await volej({ rezim: 'nacti' });
+    const { stav } = tady;
+    if (r.data && !platnaData(r.data)) throw new Error('Záloha na serveru je poškozená, nic jsem neměnil.');
+    if (r.data && !stav.smazat && r.cas !== stav.cas) {
+      // zařízení, které se ještě nikdy nezálohovalo, nesmí přepsat zálohu prázdnem
+      if (!stav.cas) stav.zmena = !prazdna(tady.data);
+      tady.data = !stav.cas || stav.zmena ? sluc(r.data, tady.data) : r.data;
+    }
+    const prazdny = prazdna(tady.data);
+    if (!(stav.smazat || (!r.data && !prazdny) || (stav.zmena && (!prazdny || r.cas === stav.cas)))) {
+      stav.cas = r.cas; stav.zmena = false;
+      return;
+    }
+    const verze = stav.verze;
+    const w = await volej({ rezim: 'uloz', cas: r.cas, data: tady.data });
+    if (w.zmeneno) continue;
+    stav.cas = w.cas; stav.smazat = false; stav.zmena = stav.verze !== verze;
+    return;
+  }
+  throw new Error('Zálohu zrovna mění jiné zařízení, zkusím to později.');
+}

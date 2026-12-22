@@ -19,6 +19,7 @@
   h2 { font-size:19px; margin:0 0 8px; }
   h3 { font-size:14px; margin:14px 0 4px; color:var(--seda); }
   button, input, select { font:inherit; color:inherit; }
+  * { touch-action:pan-x pan-y; } /* bez zoomu dvojklepnutím a prsty: rozhazoval stránku */
   button { cursor:pointer; }
   :focus-visible { outline:3px solid var(--citron); outline-offset:2px; }
   .uct :focus-visible, dialog :focus-visible, .karta :focus-visible { outline-color:var(--modra); }
@@ -120,6 +121,7 @@
     <h1 id="denNazev">Dnes</h1>
     <button class="sipka" id="denDal" aria-label="Další den">›</button>
   </div>
+  <p class="pata spatne" id="zalohaPata" hidden></p>
   <section class="uct" id="uctenka"></section>
   <section class="karta" id="plet" hidden></section>
   <p class="pata">Orientační hodnoty, ne lékařská rada. Když jíš málo nebo řešíš pleť či váhu, zajdi za lékařem nebo nutričním terapeutem.</p>
@@ -170,7 +172,10 @@
   </section>
   <section class="karta">
     <h2>Data a záloha</h2>
-    <p class="mal">Všechno je jen v tomhle telefonu. Když smažeš data Safari nebo appku z plochy, zmizí to. Občas si ulož zálohu.</p>
+    <p class="mal">Deník se sám zálohuje na server, takže nezmizí ani se smazanou appkou. Stačí jednou zadat přístupový kód.</p>
+    <label for="kodProfil">Přístupový kód</label>
+    <input id="kodProfil" autocomplete="off" autocapitalize="off">
+    <p class="stav" id="zalohaStav" role="status"></p>
     <button class="btn druhe" id="export">Uložit zálohu do souboru</button>
     <label class="btn druhe">Obnovit ze zálohy<input class="skryty" type="file" id="import" accept="application/json,.json"></label>
     <button class="btn druhe" id="zapomenKod">Zapomenout přístupový kód</button>
@@ -230,7 +235,7 @@
 </dialog>
 
 <script type="module">
-import { ZDROJE, cil, mesic, poradi, priznaky, skaluj, soucet, znamka } from './logika.js';
+import { ZDROJE, cil, mesic, poradi, priznaky, platnaData, skaluj, soucet, zalohuj, znamka } from './logika.js';
 import { HODNOTY, vyber } from './supabase/zdroje.js';
 
 const $ = (id) => document.getElementById(id);
@@ -244,7 +249,7 @@ const zDne = (s) => new Date(s + 'T12:00:00');
 
 const LOKALNE = ['localhost', '127.0.0.1'].includes(location.hostname);
 const API = LOKALNE ? '/api' : 'https://jjlqudkxwqvuhitiqicr.supabase.co/functions/v1/kalorie';
-const KLIC = 'kalorie-v1', KOD = 'kalorie-kod';
+const KLIC = 'kalorie-v1', KOD = 'kalorie-kod', SYNC = 'kalorie-sync';
 const JIDLA = [['snidane', 'Snídaně'], ['obed', 'Oběd'], ['vecere', 'Večeře'], ['svacina', 'Svačiny']];
 const NAZVY = { kcal: 'Energie', bilkoviny: 'Bílkoviny', tuky: 'Tuky', nasycene: 'z toho nasycené', sacharidy: 'Sacharidy', cukry: 'z toho cukry', vlaknina: 'Vláknina', sul: 'Sůl' };
 
@@ -257,14 +262,41 @@ function nacti() {
   } catch {
     // poškozená data nepřepisujeme potichu: odložíme je stranou
     localStorage.setItem(KLIC + '-poskozene', localStorage.getItem(KLIC));
+    localStorage.removeItem(SYNC); // prázdný deník nesmí přepsat zálohu
     alert('Uložená data nejdou přečíst. Schoval jsem je stranou a začínám s prázdným deníkem.');
   }
   return { profil: {}, zapisy: [], vahy: [] };
 }
 let data = nacti();
-function uloz() {
-  try { localStorage.setItem(KLIC, JSON.stringify(data)); }
+let sync = { cas: null, zmena: false, smazat: false, verze: 0 };
+try { if (localStorage.getItem(KLIC)) sync = { ...sync, ...JSON.parse(localStorage.getItem(SYNC)) }; } catch { /* nečitelný stav: záloha se spojí s deníkem */ }
+function zapisDoTelefonu() {
+  try { localStorage.setItem(KLIC, JSON.stringify(data)); localStorage.setItem(SYNC, JSON.stringify(sync)); }
   catch { alert('Telefon odmítl data uložit (plné úložiště nebo anonymní režim). Poslední změna se po zavření ztratí.'); }
+}
+function uloz() { sync.zmena = true; sync.verze++; zapisDoTelefonu(); naplanuj(); }
+
+// ---------- záloha na serveru ----------
+let casovac, bezi = false;
+const naplanuj = (ms = 1000) => { clearTimeout(casovac); casovac = setTimeout(synchronizuj, ms); };
+function stavZalohy(text, spatne) {
+  $('zalohaStav').textContent = $('zalohaPata').textContent = text;
+  $('zalohaStav').classList.toggle('spatne', !!spatne);
+  $('zalohaPata').hidden = !spatne;
+}
+async function synchronizuj() {
+  if (!localStorage.getItem(KOD) && !LOKALNE) return stavZalohy('Nezálohováno: v Profilu zadej přístupový kód.', true);
+  if (bezi) return naplanuj();
+  bezi = true;
+  const pred = JSON.stringify(data);
+  try {
+    await zalohuj({ get data() { return data; }, set data(d) { data = d; }, stav: sync }, funkce);
+    zapisDoTelefonu();
+    if (JSON.stringify(data) !== pred) ({ dnes: kresliDen, mesic: kresliMesic, profil: kresliProfil })[document.querySelector('nav [aria-current="page"]').dataset.obr]();
+    stavZalohy(`Zálohováno na serveru v ${new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}.`);
+    if (sync.zmena) naplanuj();
+  } catch (e) { stavZalohy('Nezálohováno: ' + e.message, true); }
+  finally { bezi = false; }
 }
 
 let datum = den();
@@ -477,6 +509,7 @@ function kartaTipu(zbyva, bilkoviny, zapisy) {
 
 // ---------- profil ----------
 function kresliProfil() {
+  $('kodProfil').value = localStorage.getItem(KOD) || '';
   for (const k of ['pohlavi', 'vek', 'vyska', 'aktivita', 'smer']) if (data.profil[k] != null) $(k).value = data.profil[k];
   $('vaha').value = String(posledniVaha() ?? '').replace('.', ',');
   kresliCil();
@@ -813,22 +846,27 @@ $('import').onchange = async (e) => {
   if (!f) return;
   try {
     const d = JSON.parse(await f.text());
-    const platny = (z) => z && typeof z.nazev === 'string' && /^\d{4}-\d\d-\d\d$/.test(z.datum) && typeof z.hodnoty?.kcal === 'number' && z.mnozstvi > 0 && (z.zaklad === 1 || z.zaklad === 100) && z.zdroj && !/^\s*javascript:/i.test(z.zdroj.url || '');
-    if (!Array.isArray(d.zapisy) || !d.zapisy.every(platny) || !Array.isArray(d.vahy) || !d.vahy.every((v) => /^\d{4}-\d\d-\d\d$/.test(v.datum) && v.kg > 0)) throw new Error();
+    if (!platnaData(d)) throw new Error();
     if (!confirm(`Nahradit současná data zálohou (${d.zapisy.length} zápisů)?`)) return;
     data = { profil: d.profil || {}, zapisy: d.zapisy, vahy: d.vahy };
     uloz(); kresliProfil(); $('dataStav').textContent = 'Obnoveno ze zálohy.';
   } catch { $('dataStav').textContent = 'Tohle není záloha z Kalorií. Nic jsem nezměnil.'; }
 };
-$('zapomenKod').onclick = () => { localStorage.removeItem(KOD); $('dataStav').textContent = 'Kód zapomenut.'; };
+$('zapomenKod').onclick = () => { localStorage.removeItem(KOD); $('kodProfil').value = ''; $('dataStav').textContent = 'Kód zapomenut.'; synchronizuj(); };
+$('kodProfil').oninput = () => { const k = $('kodProfil').value.trim(); if (k) { localStorage.setItem(KOD, k); naplanuj(1500); } };
 $('smazatVse').onclick = () => {
-  if (!confirm('Opravdu smazat všechna jídla, váhu i profil? Nejde to vrátit.')) return;
+  if (!confirm('Opravdu smazat všechna jídla, váhu i profil, tady i v záloze na serveru? Starší denní kopie na serveru zůstanou.')) return;
   data = { profil: {}, zapisy: [], vahy: [] };
+  sync.smazat = true;
   uloz(); $('profilForm').reset(); kresliProfil(); $('dataStav').textContent = 'Smazáno.';
 };
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) novyDen(), ukaz(document.querySelector('nav [aria-current="page"]').dataset.obr); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (sync.zmena) synchronizuj(); return; }
+  novyDen(); ukaz(document.querySelector('nav [aria-current="page"]').dataset.obr); naplanuj(0);
+});
 kresliDen();
+naplanuj(0);
 </script>
 </body>
 </html>
