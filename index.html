@@ -61,7 +61,7 @@
   .pata { color:#fff; font-size:12.5px; margin:8px 4px; }
   .pata a { color:#fff; }
 
-  nav { position:fixed; left:0; right:0; bottom:0; background:var(--modra-t); display:flex; justify-content:center; gap:4px; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); z-index:2; }
+  nav { position:fixed; left:0; right:0; bottom:0; background:var(--modra-t); display:flex; justify-content:center; gap:4px; padding:8px 10px max(8px, calc(env(safe-area-inset-bottom) - 14px)); z-index:2; }
   nav button { flex:1; max-width:110px; min-height:48px; border:0; border-radius:14px; background:none; color:#fff; font-weight:700; }
   nav button[aria-current="page"] { background:var(--modra); }
   nav .pridat { background:var(--citron); color:var(--ink); max-width:170px; flex:1.4; font-family:var(--kulate); font-size:18px; font-weight:800; }
