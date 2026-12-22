@@ -396,6 +396,9 @@ function zapisVahu(kg) {
 function kresliProfil() {
   for (const k of ['pohlavi', 'vek', 'vyska', 'aktivita', 'smer']) if (data.profil[k] != null) $(k).value = data.profil[k];
   $('vaha').value = String(posledniVaha() ?? '').replace('.', ',');
+  kresliCil();
+}
+function kresliCil() {
   const c = mujCil(), box = $('cilInfo');
   box.replaceChildren();
   if (!c) return;
@@ -493,6 +496,7 @@ async function dohledej(dotaz) {
   if (!mcd.childElementCount && !ndb.childElementCount && !off.childElementCount) poznamky.unshift('Nic jsem nenašel. Zkus kratší název, odhad AI nebo ruční zápis.');
   stavD(poznamky.join(' '));
   jine.append(tl(`Nechat AI odhadnout „${dotaz}“`, 'btn druhe', () => odhadni({ rezim: 'odhad', text: dotaz })));
+  if (!mcd.childElementCount && !ndb.childElementCount) box.prepend(jine);
 }
 
 function zOff(p) {
@@ -642,6 +646,7 @@ $('zavrit').onclick = () => $('pridavani').close();
 for (const b of $('zalozky').children) b.onclick = () => { stavD(''); panel(b.dataset.z); };
 $('dotaz').oninput = kresliMoje;
 $('hledani').onsubmit = (e) => { e.preventDefault(); const q = $('dotaz').value.trim(); if (q.length >= 2) { $('dotaz').blur(); dohledej(q); } };
+$('kod').oninput = () => { const k = $('kod').value.trim(); if (k) localStorage.setItem(KOD, k); };
 $('kodUlozit').onclick = () => { const k = $('kod').value.trim(); if (k) { localStorage.setItem(KOD, k); $('kodBox').hidden = true; stavD('Kód uložen, zkus to znovu.'); } };
 
 $('z-rucne').onsubmit = (e) => {
@@ -665,14 +670,18 @@ $('vahaForm').onsubmit = (e) => {
   zapisVahu(kg); $('vahaKg').value = ''; uloz(); kresliMesic();
 };
 
+// ukládá se hned při každé změně, ne až tlačítkem; prázdné pole se uloží jako nevyplněné
+function ulozProfil() {
+  data.profil = { pohlavi: $('pohlavi').value, vek: cis($('vek').value) || null, vyska: cis($('vyska').value) || null, aktivita: Number($('aktivita').value), smer: $('smer').value };
+  const kg = cis($('vaha').value);
+  if (kg >= 25 && kg <= 300 && kg !== posledniVaha()) zapisVahu(kg);
+  uloz(); kresliCil(); $('profilStav').textContent = 'Uloženo.';
+}
+$('profilForm').oninput = ulozProfil;
 $('profilForm').onsubmit = (e) => {
   e.preventDefault();
-  const p = { pohlavi: $('pohlavi').value, vek: cis($('vek').value), vyska: cis($('vyska').value), aktivita: Number($('aktivita').value), smer: $('smer').value };
-  const kg = cis($('vaha').value);
-  if (!cil(p, kg)) { $('profilStav').textContent = 'Zkontroluj: pohlaví, věk 10 až 120, výška 100 až 230 cm, váha 25 až 300 kg.'; return; }
-  data.profil = p;
-  if (kg !== posledniVaha()) zapisVahu(kg);
-  uloz(); kresliProfil(); $('profilStav').textContent = 'Uloženo.';
+  ulozProfil();
+  if (!mujCil()) $('profilStav').textContent = 'Zkontroluj: pohlaví, věk 10 až 120, výška 100 až 230 cm, váha 25 až 300 kg.';
 };
 
 $('export').onclick = () => {
