@@ -77,6 +77,8 @@
 
   dialog { width:100%; max-width:520px; height:100%; max-height:100%; border:0; padding:max(14px, env(safe-area-inset-top)) 16px max(30px, env(safe-area-inset-bottom)); background:#fff; color:var(--ink); overflow:auto; margin:0 auto; }
   dialog::backdrop { background:rgba(22,26,61,.6); }
+  .nadne { display:flex; align-items:center; gap:10px; margin:8px 0 0; } .nadne input { flex:1; }
+  .nadne.jiny input { border-color:var(--cervena); color:var(--cervena); font-weight:700; }
   .dhlava { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .zavrit { flex:none; width:44px; height:44px; border:0; border-radius:50%; background:var(--linka); font-size:20px; }
   .zalozky { display:flex; gap:6px; margin:10px 0; background:var(--linka); border-radius:14px; padding:4px; }
@@ -184,6 +186,7 @@
 
 <dialog id="pridavani" aria-labelledby="dNadpis">
   <div class="dhlava"><h2 id="dNadpis">Přidat jídlo</h2><button class="zavrit" id="zavrit" aria-label="Zavřít">×</button></div>
+  <label class="nadne">Den <input type="date" id="naDen"></label>
   <div id="kodBox" class="karta" style="border:2px solid var(--modra)" hidden>
     <label for="kod">Přístupový kód (jen poprvé)</label>
     <div class="rada"><input id="kod" autocomplete="off" autocapitalize="off"><button class="btn" id="kodUlozit" style="margin:0">Uložit kód</button></div>
@@ -438,7 +441,15 @@ function panel(z) {
   $('zalozky').hidden = z === 'detail';
   for (const b of $('zalozky').children) b.setAttribute('aria-selected', b.dataset.z === z);
 }
+// den, do kterého se zapisuje: vždycky vidět, červeně když to není dnešek
+function naDen(d) {
+  $('naDen').max = den(); $('naDen').value = d;
+  $('naDen').parentElement.classList.toggle('jiny', d !== den());
+}
+const zvolenyDen = () => $('naDen').value || den();
+$('naDen').onchange = () => naDen(zvolenyDen());
 function otevri() {
+  naDen(den());
   novyDen(); kresliDen();
   const h = new Date().getHours();
   jidlo = h < 10 ? 'snidane' : h >= 11 && h < 14 ? 'obed' : h >= 17 && h < 22 ? 'vecere' : 'svacina';
@@ -564,11 +575,11 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   const jidla = el('div', 'cipy');
   const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
     const m = celkem();
-    const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: puvodni?.datum ?? datum, jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
+    const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: zvolenyDen(), jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
     if (v.zaklad !== 1) zapis.kus = cis(vstup.value);
     if (puvodni) data.zapisy = data.zapisy.map((z) => (z.id === puvodni.id ? zapis : z));
     else data.zapisy.push(zapis);
-    uloz(); $('pridavani').close(); kresliDen();
+    datum = zapis.datum; uloz(); $('pridavani').close(); kresliDen();
   });
   const prepocti = () => {
     const m = celkem();
@@ -605,6 +616,7 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
 function otevriZapis(z) {
   $('dNadpis').textContent = 'Upravit zápis';
   $('pridavani').showModal();
+  naDen(z.datum);
   ukazDetail([z], z.mnozstvi, z);
 }
 
@@ -642,8 +654,8 @@ async function odhadni(telo) {
     const zapsat = tl('Zapsat označené', 'btn citron', () => {
       const vybrane = radky.filter((x) => x.ano.checked);
       if (!vybrane.length || vybrane.some((x) => !(cis(x.n.value) > 0 && cis(x.g.value) > 0 && cis(x.n.value) * cis(x.g.value) <= 5000))) { stavD('Označ aspoň jednu položku a u všech vyplň počet a gramy.'); return; }
-      for (const { g, n, p } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum, jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(n.value) * cis(g.value), kus: cis(g.value), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
-      uloz(); $('pridavani').close(); kresliDen();
+      for (const { g, n, p } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum: zvolenyDen(), jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(n.value) * cis(g.value), kus: cis(g.value), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
+      datum = zvolenyDen(); uloz(); $('pridavani').close(); kresliDen();
     });
     $('odhady').replaceChildren(...radky.map((x) => x.r), zapsat);
   } catch (e) { stavD(e.message); }
