@@ -93,6 +93,7 @@
   .kroky { display:flex; gap:8px; } .kroky input { flex:1; min-width:0; text-align:center; }
   .kroky button { flex:none; width:52px; min-height:46px; border:0; border-radius:12px; background:var(--modra); color:#fff; font-size:24px; font-weight:800; }
   .odhad .kroky { grid-column:2; }
+  .odhad .gramy { grid-column:2; display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; } .odhad .gramy input { width:96px; }
   .odhad { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; border-bottom:1px solid var(--linka); padding:10px 0; }
   .odhad input[type=checkbox] { width:24px; height:24px; min-height:0; }
   .odhad .btn { grid-column:2; min-height:38px; margin:0; padding:6px; font-size:13px; }
@@ -280,17 +281,16 @@ const jednotka = (z) => {
   const n = z.mnozstvi / z.kus;
   return Number.isInteger(n) && n > 1 ? `${n} × ${cz(z.kus)} g` : `${cz(z.mnozstvi)} g`;
 };
-// − a + přidávají po jednom kuse; přepsané číslo určí, jak velký kus je (porce je vždy 1)
-function kroky(vstup, zaklad, kus, prepocti) {
-  let jeden = zaklad === 1 ? 1 : kus;
-  const nastav = (x) => { vstup.value = String(Math.round(x * 100) / 100).replace('.', ','); prepocti(); };
-  const posun = (smer) => { const n = (cis(vstup.value) || 0) + smer * jeden; if (n > 0) nastav(n); };
-  vstup.oninput = () => { const m = cis(vstup.value); if (zaklad !== 1 && m > 0) jeden = m; prepocti(); };
+// počet kusů: − a + po jednom, číslo jde i přepsat
+const vPole = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
+function kroky(vstup, prepocti) {
+  const posun = (smer) => { const n = (cis(vstup.value) || 0) + smer; if (n > 0) { vstup.value = vPole(n); prepocti(); } };
+  vstup.inputMode = 'decimal'; vstup.oninput = prepocti;
   const radek = el('div', 'kroky');
   const minus = tl('−', null, () => posun(-1)), plus = tl('+', null, () => posun(1));
   minus.setAttribute('aria-label', 'Ubrat jeden'); plus.setAttribute('aria-label', 'Přidat jeden');
   radek.append(minus, vstup, plus);
-  return { radek, kus: () => jeden, zvol: (x) => { if (zaklad !== 1) jeden = x; nastav(x); } };
+  return radek;
 }
 
 // „≥“: část položek hodnotu neuvádí; když ji neuvádí žádná, nepíšeme nulu
@@ -549,33 +549,38 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   if (puvodni) jidlo = puvodni.jidlo;
   const nadpis = el('h2');
   const volby = el('div', 'cipy');
-  const popisek = el('label'); popisek.htmlFor = 'mnozstvi';
-  const vstup = el('input'); vstup.id = 'mnozstvi'; vstup.inputMode = 'decimal';
-  vstup.value = String(mnozstvi).replace('.', ',');
-  let pocitadlo;
+  const popisPoctu = el('label', null, 'Počet'); popisPoctu.htmlFor = 'pocet';
+  const popisek = el('label', null, 'Gramy jednoho kusu (u pití ml)'); popisek.htmlFor = 'mnozstvi';
+  const kus = v.zaklad !== 1 && v.kus > 0 ? v.kus : mnozstvi;
+  const vstup = el('input'); vstup.id = 'mnozstvi'; vstup.inputMode = 'decimal'; vstup.value = vPole(kus);
+  const poc = el('input'); poc.id = 'pocet'; poc.value = vPole(v.zaklad === 1 ? mnozstvi : mnozstvi / kus);
+  // u porcí je množstvím sám počet, u gramů počet krát jeden kus
+  const celkem = () => {
+    const n = cis(poc.value), g = v.zaklad === 1 ? 1 : cis(vstup.value);
+    return n > 0 && n <= 50 && g > 0 && n * g <= (v.zaklad === 1 ? 50 : 5000) ? Math.round(n * g * 100) / 100 : null;
+  };
   const rychle = el('div', 'cipy');
   const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal');
   const jidla = el('div', 'cipy');
   const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
-    const m = cis(vstup.value);
+    const m = celkem();
     const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: puvodni?.datum ?? datum, jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
-    if (v.zaklad !== 1) zapis.kus = pocitadlo.kus();
+    if (v.zaklad !== 1) zapis.kus = cis(vstup.value);
     if (puvodni) data.zapisy = data.zapisy.map((z) => (z.id === puvodni.id ? zapis : z));
     else data.zapisy.push(zapis);
     uloz(); $('pridavani').close(); kresliDen();
   });
   const prepocti = () => {
-    const m = cis(vstup.value);
-    const ok = m !== null && m > 0 && m <= (v.zaklad === 1 ? 50 : 5000);
-    ulozit.disabled = !ok;
-    const h = skaluj(v.hodnoty, ok ? m : 0, v.zaklad);
+    const m = celkem();
+    ulozit.disabled = m === null;
+    const h = skaluj(v.hodnoty, m ?? 0, v.zaklad);
     hodnoty.replaceChildren(...HODNOTY.flatMap((k) => [el('span', null, NAZVY[k]), el('b', null, h[k] === null ? 'neuvedeno' : `${cz(h[k], k === 'kcal' ? 0 : 1)} ${k === 'kcal' ? 'kcal' : 'g'}`)]));
     plet.replaceChildren(...priznaky(v.nazev, h).map(priznakEl));
   };
   const nastav = () => {
     nadpis.textContent = v.nazev;
-    popisek.textContent = v.zaklad === 1 ? 'Kolik porcí' : 'Kolik gramů (u pití ml)';
-    rychle.replaceChildren(...(v.zaklad === 1 ? [0.5, 1, 2] : [50, 100, 150, 250, 350]).map((x) => tl(cz(x, 1) + (v.zaklad === 1 ? '×' : ' g'), null, () => pocitadlo.zvol(x))));
+    popisek.hidden = vstup.hidden = v.zaklad === 1;
+    rychle.replaceChildren(...(v.zaklad === 1 ? [0.5, 1, 2] : [50, 100, 150, 250, 350]).map((x) => tl(cz(x, 1) + (v.zaklad === 1 ? '×' : ' g'), null, () => { (v.zaklad === 1 ? poc : vstup).value = vPole(x); prepocti(); })));
     zdroj.replaceChildren('Zdroj: ');
     if (v.zdroj.url) zdroj.append(odkaz({ nazev: v.zdroj.popis, url: v.zdroj.url })); else zdroj.append(v.zdroj.popis);
     for (const b of volby.children) b.setAttribute('aria-pressed', b.textContent === v.nazev);
@@ -584,8 +589,8 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   if (varianty.length > 1) volby.append(...varianty.map((x) => tl(x.nazev, null, () => { v = x; nastav(); })));
   const vyberJidlo = () => { for (const b of jidla.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
   jidla.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; vyberJidlo(); }); b.dataset.j = id; return b; }));
-  pocitadlo = kroky(vstup, v.zaklad, puvodni?.kus > 0 ? puvodni.kus : mnozstvi, prepocti);
-  box.replaceChildren(nadpis, volby, popisek, pocitadlo.radek, rychle, hodnoty, plet, zdroj, jidla, ulozit);
+  vstup.oninput = prepocti;
+  box.replaceChildren(nadpis, volby, popisPoctu, kroky(poc, prepocti), popisek, vstup, rychle, hodnoty, plet, zdroj, jidla, ulozit);
   if (puvodni) {
     box.append(tl('Smazat zápis', 'btn smazat', () => {
       if (!confirm(`Smazat „${puvodni.nazev}“?`)) return;
@@ -626,16 +631,18 @@ async function odhadni(telo) {
       const ano = el('input'); ano.type = 'checkbox'; ano.checked = true; ano.setAttribute('aria-label', 'Zapsat ' + p.nazev);
       const popis = el('div'), mal = el('small', 'mal');
       popis.append(el('b', null, p.nazev), mal);
-      const g = el('input'); g.inputMode = 'numeric'; g.value = p.gramy; g.setAttribute('aria-label', 'Gramy: ' + p.nazev);
-      const prepocti = () => { mal.textContent = `asi ${cz(p.hodnoty.kcal * (cis(g.value) || 0) / 100)} kcal, gramy uprav dole`; };
-      const k = kroky(g, 100, p.gramy, prepocti); prepocti();
-      r.append(ano, popis, k.radek, tl('Najít přesné hodnoty', 'btn druhe', () => { panel('hledat'); $('dotaz').value = p.nazev; kresliMoje(); dohledej(p.nazev); }));
-      return { r, ano, g, p, k };
+      const g = el('input'); g.inputMode = 'numeric'; g.value = p.gramy;
+      const gramy = el('label', 'gramy', 'Gramy jednoho '); gramy.append(g);
+      const n = el('input'); n.value = '1'; n.setAttribute('aria-label', 'Počet: ' + p.nazev);
+      const prepocti = () => { mal.textContent = `asi ${cz(p.hodnoty.kcal * (cis(g.value) || 0) * (cis(n.value) || 0) / 100)} kcal`; };
+      g.oninput = prepocti; prepocti();
+      r.append(ano, popis, kroky(n, prepocti), gramy, tl('Najít přesné hodnoty', 'btn druhe', () => { panel('hledat'); $('dotaz').value = p.nazev; kresliMoje(); dohledej(p.nazev); }));
+      return { r, ano, g, n, p };
     });
     const zapsat = tl('Zapsat označené', 'btn citron', () => {
       const vybrane = radky.filter((x) => x.ano.checked);
-      if (!vybrane.length || vybrane.some((x) => !(cis(x.g.value) > 0 && cis(x.g.value) <= 5000))) { stavD('Označ aspoň jednu položku a u všech vyplň gramy.'); return; }
-      for (const { g, p, k } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum, jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(g.value), kus: k.kus(), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
+      if (!vybrane.length || vybrane.some((x) => !(cis(x.n.value) > 0 && cis(x.g.value) > 0 && cis(x.n.value) * cis(x.g.value) <= 5000))) { stavD('Označ aspoň jednu položku a u všech vyplň počet a gramy.'); return; }
+      for (const { g, n, p } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum, jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(n.value) * cis(g.value), kus: cis(g.value), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
       uloz(); $('pridavani').close(); kresliDen();
     });
     $('odhady').replaceChildren(...radky.map((x) => x.r), zapsat);
