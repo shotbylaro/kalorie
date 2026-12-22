@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kalorie">
+<meta name="theme-color" content="#2533d6">
+<title>Kalorie</title>
+<style>
+  :root { --modra:#2533d6; --modra-t:#1a249c; --papir:#fff; --ink:#161a3d; --seda:#5d618a; --linka:#d9dbee; --citron:#e8ff54; --cervena:#c92a16; --zelena:#0b6e3d; --kulate:ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { background:var(--modra); }
+  body { margin:0 auto; max-width:520px; color:var(--ink); font:16px/1.4 -apple-system, system-ui, sans-serif; padding:max(16px, env(safe-area-inset-top)) 14px calc(96px + env(safe-area-inset-bottom)); font-variant-numeric:tabular-nums; }
+  h1, h2, h3, .velke { font-family:var(--kulate); }
+  h1 { color:#fff; font-size:28px; margin:0; font-weight:800; }
+  h2 { font-size:19px; margin:0 0 8px; }
+  h3 { font-size:14px; margin:14px 0 4px; color:var(--seda); }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid var(--citron); outline-offset:2px; }
+  .uct :focus-visible, dialog :focus-visible, .karta :focus-visible { outline-color:var(--modra); }
+  input, select { width:100%; min-height:46px; background:#fff; border:1.5px solid var(--linka); border-radius:12px; padding:10px 12px; font-size:16px; }
+  label { display:block; font-size:13px; font-weight:600; color:var(--seda); margin:10px 0 4px; }
+  .rada { display:flex; gap:10px; } .rada > * { flex:1; min-width:0; }
+  .hlava { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px; }
+  .sipka { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:var(--modra-t); color:#fff; font-size:22px; }
+  .sipka:disabled { opacity:.3; }
+
+  .uct { background:var(--papir); padding:18px 18px 10px; position:relative; margin-bottom:22px; }
+  .uct::after { content:""; position:absolute; left:0; right:0; top:100%; height:9px; background:var(--papir);
+    -webkit-mask:conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%;
+    mask:conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
+  .velke { font-size:56px; font-weight:800; line-height:1; letter-spacing:-.02em; }
+  .velke.pres { color:var(--cervena); }
+  .pod { color:var(--seda); margin:2px 0 12px; }
+  .pruh { height:14px; border-radius:7px; background:var(--linka); overflow:hidden; }
+  .pruh i { display:block; height:100%; background:var(--modra); transition:width .35s; }
+  .pruh.pres i { background:var(--cervena); }
+  .radek { display:flex; align-items:baseline; gap:8px; width:100%; background:none; border:0; padding:8px 0; text-align:left; min-height:40px; }
+  .radek .tecky { flex:1; min-width:12px; border-bottom:2px dotted var(--linka); transform:translateY(-4px); }
+  .radek b { white-space:nowrap; }
+  .radek .nz { min-width:0; overflow-wrap:anywhere; }
+  .radek small { display:block; color:var(--seda); font-size:12px; }
+  .strih { border-top:2px dashed var(--linka); margin:8px 0; padding-top:6px; }
+  .celkem { font-family:var(--kulate); font-size:20px; font-weight:800; }
+  .makro { display:flex; justify-content:space-between; gap:10px; padding:3px 0; font-size:14px; }
+  .makro span:last-child { text-align:right; }
+  .spatne { color:var(--cervena); font-weight:700; }
+
+  .karta { background:#fff; border-radius:18px; padding:16px; margin-bottom:14px; }
+  .stitek { display:inline-block; background:var(--citron); border-radius:999px; padding:2px 9px; font-size:12px; font-weight:700; margin:2px 4px 0 0; }
+  .priznak { display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--linka); }
+  .priznak:first-of-type { border-top:0; }
+  .priznak > span { font-size:22px; line-height:1.2; }
+  .priznak p { margin:0; font-size:14px; }
+  .priznak small, .mal { display:block; color:var(--seda); font-size:12.5px; }
+  a { color:var(--modra); font-weight:600; }
+  .pata { color:#fff; font-size:12.5px; margin:8px 4px; }
+  .pata a { color:#fff; }
+
+  nav { position:fixed; left:0; right:0; bottom:0; background:var(--modra-t); display:flex; justify-content:center; gap:4px; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); z-index:2; }
+  nav button { flex:1; max-width:110px; min-height:48px; border:0; border-radius:14px; background:none; color:#fff; font-weight:700; }
+  nav button[aria-current="page"] { background:var(--modra); }
+  nav .pridat { background:var(--citron); color:var(--ink); max-width:170px; flex:1.4; font-family:var(--kulate); font-size:18px; font-weight:800; }
+  .btn { display:block; width:100%; min-height:50px; margin-top:10px; border:0; border-radius:14px; background:var(--modra); color:#fff; font-weight:800; padding:12px; text-align:center; }
+  .btn.druhe { background:#fff; color:var(--ink); border:1.5px solid var(--linka); font-weight:700; }
+  .btn.citron { background:var(--citron); color:var(--ink); }
+  .btn.smazat { background:#fff; color:var(--cervena); border:1.5px solid var(--linka); }
+  .btn:disabled { opacity:.4; }
+  label.btn { color:#fff; cursor:pointer; font-size:16px; margin-bottom:0; }
+  label.btn.druhe { color:var(--ink); }
+  .skryty { position:absolute; opacity:0; width:1px; height:1px; }
+  label:focus-within.btn { outline:3px solid var(--modra); outline-offset:2px; }
+
+  dialog { width:100%; max-width:520px; height:100%; max-height:100%; border:0; padding:max(14px, env(safe-area-inset-top)) 16px max(30px, env(safe-area-inset-bottom)); background:#fff; color:var(--ink); overflow:auto; margin:0 auto; }
+  dialog::backdrop { background:rgba(22,26,61,.6); }
+  .dhlava { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .zavrit { flex:none; width:44px; height:44px; border:0; border-radius:50%; background:var(--linka); font-size:20px; }
+  .zalozky { display:flex; gap:6px; margin:10px 0; background:var(--linka); border-radius:14px; padding:4px; }
+  .zalozky button { flex:1; border:0; background:none; min-height:40px; border-radius:11px; font-weight:700; }
+  .zalozky button[aria-selected="true"] { background:#fff; }
+  .vysl { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--linka); padding:11px 0; min-height:48px; }
+  .vysl small { display:block; color:var(--seda); font-size:12.5px; }
+  .stav { min-height:20px; font-weight:600; font-size:14px; color:var(--modra); margin:8px 0; }
+  .hodnoty { display:grid; grid-template-columns:1fr auto; gap:4px 12px; margin:12px 0; font-size:15px; }
+  .hodnoty b { text-align:right; }
+  .cipy { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .cipy button { min-height:40px; padding:6px 14px; border-radius:999px; border:1.5px solid var(--linka); background:#fff; font-weight:600; }
+  .cipy button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .odhad { display:grid; grid-template-columns:auto 1fr 92px; gap:8px; align-items:center; border-bottom:1px solid var(--linka); padding:10px 0; }
+  .odhad input[type=checkbox] { width:24px; height:24px; min-height:0; }
+  .odhad .btn { grid-column:2 / 4; min-height:38px; margin:0; padding:6px; font-size:13px; }
+
+  .graf { display:flex; align-items:flex-end; gap:2px; height:150px; position:relative; margin:14px 0 4px; }
+  .graf button { flex:1; min-width:0; padding:0; border:0; background:var(--linka); height:3px; border-radius:3px 3px 0 0; }
+  .graf button.ma { background:var(--modra); }
+  .graf button.pres { background:var(--cervena); }
+  .graf hr { position:absolute; left:0; right:0; margin:0; border:0; border-top:2px dashed var(--ink); pointer-events:none; }
+  .veta { margin:8px 0; }
+  details summary { font-weight:700; color:var(--modra); cursor:pointer; padding:8px 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+
+<main id="dnes">
+  <div class="hlava">
+    <button class="sipka" id="denZpet" aria-label="Předchozí den">‹</button>
+    <h1 id="denNazev">Dnes</h1>
+    <button class="sipka" id="denDal" aria-label="Další den">›</button>
+  </div>
+  <section class="uct" id="uctenka"></section>
+  <section class="karta" id="plet" hidden></section>
+  <p class="pata">Orientační hodnoty, ne lékařská rada. Když jíš málo nebo řešíš pleť či váhu, zajdi za lékařem nebo nutričním terapeutem.</p>
+</main>
+
+<main id="mesic" hidden>
+  <div class="hlava">
+    <button class="sipka" id="mesZpet" aria-label="Předchozí měsíc">‹</button>
+    <h1 id="mesNazev"></h1>
+    <button class="sipka" id="mesDal" aria-label="Další měsíc">›</button>
+  </div>
+  <section class="uct" id="mesUctenka"></section>
+  <section class="karta">
+    <h2>Váha</h2>
+    <form id="vahaForm" class="rada">
+      <input id="vahaKg" inputmode="decimal" placeholder="kg, např. 72,4" aria-label="Váha v kilogramech">
+      <button class="btn" style="margin:0">Zapsat váhu</button>
+    </form>
+    <div id="vahy"></div>
+  </section>
+</main>
+
+<main id="profil" hidden>
+  <div class="hlava"><h1>Profil</h1></div>
+  <section class="karta">
+    <form id="profilForm">
+      <div class="rada">
+        <div><label for="pohlavi">Pohlaví</label><select id="pohlavi"><option value="">vyber</option><option value="m">muž</option><option value="z">žena</option></select></div>
+        <div><label for="vek">Věk</label><input id="vek" inputmode="numeric"></div>
+      </div>
+      <div class="rada">
+        <div><label for="vyska">Výška (cm)</label><input id="vyska" inputmode="numeric"></div>
+        <div><label for="vaha">Váha (kg)</label><input id="vaha" inputmode="decimal"></div>
+      </div>
+      <label for="aktivita">Kolik se hýbeš</label>
+      <select id="aktivita">
+        <option value="1.4">Skoro jen sedím</option>
+        <option value="1.6" selected>Mírně (chodím, občas sport)</option>
+        <option value="1.8">Hodně (sport několikrát týdně)</option>
+        <option value="2">Velmi hodně (denní trénink, fyzická práce)</option>
+      </select>
+      <label for="smer">Cíl</label>
+      <select id="smer"><option value="drzet">Udržet váhu</option><option value="hubnout">Pomalu zhubnout</option><option value="pribrat">Pomalu přibrat</option></select>
+      <button class="btn">Uložit a spočítat cíl</button>
+    </form>
+    <p class="stav" id="profilStav" role="status"></p>
+    <div id="cilInfo"></div>
+  </section>
+  <section class="karta">
+    <h2>Data a záloha</h2>
+    <p class="mal">Všechno je jen v tomhle telefonu. Když smažeš data Safari nebo appku z plochy, zmizí to. Občas si ulož zálohu.</p>
+    <button class="btn druhe" id="export">Uložit zálohu do souboru</button>
+    <label class="btn druhe">Obnovit ze zálohy<input class="skryty" type="file" id="import" accept="application/json,.json"></label>
+    <button class="btn druhe" id="zapomenKod">Zapomenout přístupový kód</button>
+    <button class="btn smazat" id="smazatVse">Smazat všechna data</button>
+    <p class="stav" id="dataStav" role="status"></p>
+  </section>
+</main>
+
+<nav>
+  <button data-obr="dnes" aria-current="page">Dnes</button>
+  <button data-obr="mesic">Měsíc</button>
+  <button data-obr="profil">Profil</button>
+  <button class="pridat" id="pridat">+ Přidat</button>
+</nav>
+
+<dialog id="pridavani" aria-labelledby="dNadpis">
+  <div class="dhlava"><h2 id="dNadpis">Přidat jídlo</h2><button class="zavrit" id="zavrit" aria-label="Zavřít">×</button></div>
+  <div id="kodBox" class="karta" style="border:2px solid var(--modra)" hidden>
+    <label for="kod">Přístupový kód (jen poprvé)</label>
+    <div class="rada"><input id="kod" autocomplete="off" autocapitalize="off"><button class="btn" id="kodUlozit" style="margin:0">Uložit kód</button></div>
+  </div>
+  <div class="zalozky" id="zalozky" role="tablist">
+    <button role="tab" data-z="hledat" aria-selected="true">Hledat</button>
+    <button role="tab" data-z="foto" aria-selected="false">Foto</button>
+    <button role="tab" data-z="rucne" aria-selected="false">Ručně</button>
+  </div>
+  <p class="stav" id="dStav" role="status" aria-live="polite"></p>
+
+  <div id="z-hledat">
+    <form id="hledani" class="rada" role="search">
+      <input id="dotaz" type="search" autofocus placeholder="Big Mac, knedlík, jogurt…" aria-label="Název jídla" enterkeyhint="search" autocomplete="off" style="flex:3">
+      <button class="btn" style="margin:0">Dohledat</button>
+    </form>
+    <div id="moje"></div>
+    <div id="vysledky"></div>
+  </div>
+
+  <div id="z-foto" hidden>
+    <label class="btn">Vyfotit jídlo<input class="skryty" type="file" id="fotak" accept="image/*" capture="environment"></label>
+    <label class="btn druhe">Vybrat z galerie<input class="skryty" type="file" id="galerie" accept="image/*"></label>
+    <p class="mal">Fotka se pošle do AI (Gemini) a nikam se neukládá. Foť jídlo, ne lidi. Gramy i kalorie z fotky jsou jen odhad.</p>
+    <div id="odhady"></div>
+  </div>
+
+  <form id="z-rucne" hidden>
+    <label for="rNazev">Název</label><input id="rNazev" required maxlength="90">
+    <p class="mal" style="margin-top:10px">Hodnoty z obalu na 100 g. Stačí kalorie, ostatní můžeš nechat prázdné.</p>
+    <div class="rada"><div><label for="r-kcal">Kalorie (kcal)</label><input id="r-kcal" inputmode="decimal" required></div><div><label for="r-bilkoviny">Bílkoviny (g)</label><input id="r-bilkoviny" inputmode="decimal"></div></div>
+    <div class="rada"><div><label for="r-tuky">Tuky (g)</label><input id="r-tuky" inputmode="decimal"></div><div><label for="r-nasycene">z toho nasycené (g)</label><input id="r-nasycene" inputmode="decimal"></div></div>
+    <div class="rada"><div><label for="r-sacharidy">Sacharidy (g)</label><input id="r-sacharidy" inputmode="decimal"></div><div><label for="r-cukry">z toho cukry (g)</label><input id="r-cukry" inputmode="decimal"></div></div>
+    <div class="rada"><div><label for="r-vlaknina">Vláknina (g)</label><input id="r-vlaknina" inputmode="decimal"></div><div><label for="r-sul">Sůl (g)</label><input id="r-sul" inputmode="decimal"></div></div>
+    <button class="btn">Pokračovat na množství</button>
+  </form>
+
+  <div id="z-detail" hidden></div>
+</dialog>
+
+<script type="module">
+import { ZDROJE, cil, mesic, priznaky, skaluj, soucet } from './logika.js';
+import { HODNOTY, vyber } from './supabase/zdroje.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const odkaz = (z) => { const a = el('a', null, z.nazev); a.href = z.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+const tl = (text, trida, fn) => { const b = el('button', trida, text); b.type = 'button'; b.onclick = fn; return b; };
+const cz = (x, mist = 0) => x.toLocaleString('cs-CZ', { maximumFractionDigits: mist });
+const cis = (s) => { const x = parseFloat(String(s).trim().replace(',', '.')); return Number.isFinite(x) && x >= 0 ? x : null; };
+const den = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const zDne = (s) => new Date(s + 'T12:00:00');
+
+const LOKALNE = ['localhost', '127.0.0.1'].includes(location.hostname);
+const API = LOKALNE ? '/api' : 'https://jjlqudkxwqvuhitiqicr.supabase.co/functions/v1/kalorie';
+const KLIC = 'kalorie-v1', KOD = 'kalorie-kod';
+const JIDLA = [['snidane', 'Snídaně'], ['obed', 'Oběd'], ['vecere', 'Večeře'], ['svacina', 'Svačiny']];
+const NAZVY = { kcal: 'Energie', bilkoviny: 'Bílkoviny', tuky: 'Tuky', nasycene: 'z toho nasycené', sacharidy: 'Sacharidy', cukry: 'z toho cukry', vlaknina: 'Vláknina', sul: 'Sůl' };
+
+// ---------- úložiště ----------
+function nacti() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KLIC));
+    if (d && Array.isArray(d.zapisy) && Array.isArray(d.vahy)) return d;
+    if (d) throw new Error('tvar');
+  } catch {
+    // poškozená data nepřepisujeme potichu: odložíme je stranou
+    localStorage.setItem(KLIC + '-poskozene', localStorage.getItem(KLIC));
+    alert('Uložená data nejdou přečíst. Schoval jsem je stranou a začínám s prázdným deníkem.');
+  }
+  return { profil: {}, zapisy: [], vahy: [] };
+}
+let data = nacti();
+function uloz() {
+  try { localStorage.setItem(KLIC, JSON.stringify(data)); }
+  catch { alert('Telefon odmítl data uložit (plné úložiště nebo anonymní režim). Poslední změna se po zavření ztratí.'); }
+}
+
+let datum = den();
+let mesicRM = den().slice(0, 7);
+let dnesek = den();
+// appka z plochy zůstává v paměti i přes noc: kdo stál na dnešku, posune se na nový den
+function novyDen() {
+  const d = den();
+  if (d === dnesek) return;
+  if (datum === dnesek) datum = d;
+  if (mesicRM === dnesek.slice(0, 7)) mesicRM = d.slice(0, 7);
+  dnesek = d;
+}
+const posledniVaha = () => [...data.vahy].sort((a, b) => a.datum.localeCompare(b.datum)).at(-1)?.kg;
+const mujCil = () => cil(data.profil, posledniVaha());
+const porce = (z) => skaluj(z.hodnoty, z.mnozstvi, z.zaklad);
+const jednotka = (z) => (z.zaklad === 1 ? `${cz(z.mnozstvi, 2)} × porce` : `${cz(z.mnozstvi)} g`);
+
+// „≥“: část položek hodnotu neuvádí; když ji neuvádí žádná, nepíšeme nulu
+const hodnota = (k, x, chybi, cilText) => (chybi.includes(k) && !x ? 'neuvedeno' : `${chybi.includes(k) ? '≥ ' : ''}${cz(x, 1)} g${cilText}`);
+
+// ---------- den ----------
+function kresliDen() {
+  const dnes = den();
+  const vcera = den(new Date(Date.now() - 864e5));
+  $('denNazev').textContent = datum === dnes ? 'Dnes' : datum === vcera ? 'Včera' : zDne(datum).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  $('denDal').disabled = datum >= dnes;
+  const zapisy = data.zapisy.filter((z) => z.datum === datum);
+  const s = soucet(zapisy), c = mujCil(), u = $('uctenka');
+  u.replaceChildren();
+  if (c) {
+    const zbyva = Math.round(c.kcal - s.kcal);
+    u.append(el('div', 'velke' + (zbyva < 0 ? ' pres' : ''), cz(Math.abs(zbyva))));
+    u.append(el('p', 'pod', `${zbyva < 0 ? 'kcal nad cílem' : 'kcal zbývá'} (snědeno ${cz(s.kcal)} z ${cz(c.kcal)})`));
+    const pruh = el('div', 'pruh' + (zbyva < 0 ? ' pres' : ''));
+    const i = el('i'); i.style.width = Math.min(100, s.kcal / c.kcal * 100) + '%'; pruh.append(i); u.append(pruh);
+  } else {
+    u.append(el('div', 'velke', cz(s.kcal)), el('p', 'pod', 'kcal snědeno. Denní cíl spočítám, až vyplníš profil.'));
+    u.append(tl('Vyplnit profil', 'btn druhe', () => ukaz('profil')));
+  }
+  if (!zapisy.length) u.append(el('p', 'pod strih', 'Zatím prázdno. Ťukni na Přidat.'));
+  for (const [id, nazev] of JIDLA) {
+    const moje = zapisy.filter((z) => z.jidlo === id);
+    if (!moje.length) continue;
+    u.append(el('h3', 'strih', `${nazev}, ${cz(soucet(moje).kcal)} kcal`));
+    for (const z of moje) {
+      const h = porce(z), b = tl(null, 'radek', () => otevriZapis(z));
+      const nz = el('span', 'nz', z.nazev);
+      nz.append(el('small', null, jednotka(z) + (z.zdroj.typ === 'ai' ? ', odhad AI' : '')));
+      for (const p of priznaky(z.nazev, h)) nz.append(el('span', 'stitek', `${p.ikona} ${p.stitek}`));
+      b.append(nz, el('span', 'tecky'), el('b', null, cz(h.kcal)));
+      u.append(b);
+    }
+  }
+  if (zapisy.length) {
+    const spodek = el('div', 'strih');
+    const celkem = el('div', 'radek celkem'); celkem.append(el('span', null, 'Celkem'), el('span', 'tecky'), el('b', null, cz(s.kcal) + ' kcal'));
+    spodek.append(celkem);
+    const makro = (k, cilText, spatne) => {
+      const r = el('div', 'makro');
+      r.append(el('span', null, NAZVY[k].replace('z toho ', '').replace(/^./, (x) => x.toUpperCase())),
+        el('span', spatne ? 'spatne' : null, hodnota(k, s[k], s.chybi, cilText)));
+      spodek.append(r);
+    };
+    makro('bilkoviny', c ? ` (cíl ${c.bilkovinyOd} až ${c.bilkovinyDo})` : '');
+    makro('sacharidy', '');
+    makro('tuky', c ? ` (do ${c.tuky})` : '', c && s.tuky > c.tuky);
+    makro('nasycene', c ? ` (do ${c.nasycene})` : '', c && s.nasycene > c.nasycene);
+    makro('cukry', c ? ` (přidané do ${c.cukry})` : '', false);
+    makro('vlaknina', c ? ` (aspoň ${c.vlaknina})` : '');
+    makro('sul', c ? ` (do ${c.sul})` : '', c && s.sul > c.sul);
+    if (s.chybi.length) spodek.append(el('p', 'mal', '≥ znamená, že některá položka tu hodnotu neuvádí, takže skutečnost může být vyšší.'));
+    u.append(spodek);
+  }
+  const vse = new Map(zapisy.flatMap((z) => priznaky(z.nazev, porce(z))).map((p) => [p.id, p]));
+  $('plet').hidden = !vse.size;
+  $('plet').replaceChildren(el('h2', null, 'Pleť a obličej'), ...[...vse.values()].map(priznakEl));
+}
+
+function priznakEl(p) {
+  const r = el('div', 'priznak'), t = el('div');
+  t.append(el('p', null, p.text), el('small', null, 'Důkaz: ' + p.sila + '.'));
+  const s = el('small'); s.append(odkaz(p.zdroj)); t.append(s);
+  r.append(el('span', null, p.ikona), t);
+  return r;
+}
+
+// ---------- měsíc ----------
+function kresliMesic() {
+  const c = mujCil(), v = mesic(data.zapisy, data.vahy, c, mesicRM, den()), u = $('mesUctenka');
+  $('mesNazev').textContent = zDne(mesicRM + '-15').toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' }).replace(/^./, (x) => x.toUpperCase());
+  $('mesDal').disabled = mesicRM >= den().slice(0, 7);
+  u.replaceChildren();
+  u.append(el('div', 'velke', v.dny.length ? cz(v.prum.kcal) : '0'), el('p', 'pod', 'kcal průměrně za zapsaný den'));
+  const max = Math.max(c?.kcal || 0, ...v.dny.map((d) => d.kcal), 1);
+  const graf = el('div', 'graf');
+  for (let i = 1; i <= v.delka; i++) {
+    const d = `${mesicRM}-${String(i).padStart(2, '0')}`, x = v.dny.find((y) => y.datum === d);
+    const b = tl(null, x ? (c && x.kcal > c.kcal * 1.1 ? 'ma pres' : 'ma') : '', () => { datum = d; ukaz('dnes'); });
+    if (x) b.style.height = Math.max(3, x.kcal / max * 100) + '%';
+    b.disabled = d > den();
+    b.setAttribute('aria-label', `${i}. den: ${x ? cz(x.kcal) + ' kcal' : 'nezapsáno'}`);
+    graf.append(b);
+  }
+  if (c) { const hr = el('hr'); hr.style.bottom = c.kcal / max * 100 + '%'; graf.append(hr); }
+  u.append(graf, el('p', 'mal', c ? `Čárkovaná linka je cíl ${cz(c.kcal)} kcal. Červené dny jsou o víc než 10 % nad ním. Ťuknutím otevřeš den.` : 'Ťuknutím otevřeš den.'));
+  const vety = el('div', 'strih');
+  for (const t of v.vety) vety.append(el('p', 'veta', t));
+  u.append(vety);
+  if (v.dny.length) {
+    const t = el('div', 'strih');
+    t.append(el('h3', null, 'Průměr za den'));
+    for (const k of HODNOTY.slice(1)) {
+      const r = el('div', 'makro');
+      r.append(el('span', null, NAZVY[k]), el('span', null, hodnota(k, v.prum[k], v.chybi, '')));
+      t.append(r);
+    }
+    const zdroje = el('p', 'mal', 'Hodnocení vychází z: ');
+    zdroje.append(odkaz(ZDROJE.who), ', ', odkaz(ZDROJE.nhs), '.');
+    t.append(zdroje);
+    u.append(t);
+  }
+  $('vahy').replaceChildren(...[...data.vahy].sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 8).map((x) => {
+    const r = el('div', 'radek');
+    const smaz = tl('×', 'zavrit', () => { if (confirm('Smazat tenhle zápis váhy?')) { data.vahy = data.vahy.filter((y) => y !== x); uloz(); kresliMesic(); } });
+    smaz.setAttribute('aria-label', 'Smazat váhu ' + x.datum);
+    r.append(el('span', null, zDne(x.datum).toLocaleDateString('cs-CZ')), el('span', 'tecky'), el('b', null, cz(x.kg, 1) + ' kg'), smaz);
+    return r;
+  }));
+}
+
+function zapisVahu(kg) {
+  data.vahy = data.vahy.filter((x) => x.datum !== den());
+  data.vahy.push({ datum: den(), kg });
+}
+
+// ---------- profil ----------
+function kresliProfil() {
+  for (const k of ['pohlavi', 'vek', 'vyska', 'aktivita', 'smer']) if (data.profil[k] != null) $(k).value = data.profil[k];
+  $('vaha').value = String(posledniVaha() ?? '').replace('.', ',');
+  const c = mujCil(), box = $('cilInfo');
+  box.replaceChildren();
+  if (!c) return;
+  box.append(el('div', 'velke', cz(c.kcal)), el('p', 'pod', 'kcal denně, orientačně'));
+  box.append(el('p', 'veta', `Klidový výdej ${cz(c.bmr)} kcal, s pohybem ${cz(c.vydej)} kcal.${c.bmi ? ` BMI ${cz(c.bmi, 1)} (nad 25 nadváha, pod 18,5 podváha; svaly BMI nepozná).` : ''}`));
+  box.append(el('p', 'veta', `Bílkoviny ${c.bilkovinyOd} až ${c.bilkovinyDo} g, tuky do ${c.tuky} g (nasycené do ${c.nasycene} g), přidaný cukr do ${c.cukry} g, sůl do ${c.sul} g, vláknina aspoň ${c.vlaknina} g.`));
+  for (const t of c.poznamky) box.append(el('p', 'veta spatne', t));
+  const z = el('p', 'mal', 'Odkud to je: ');
+  z.append(odkaz(ZDROJE.henry), ', ', odkaz(ZDROJE.efsa), ', ', odkaz(ZDROJE.who), ', ', odkaz(ZDROJE.bmi), '. Posun o 300 kcal při hubnutí nebo přibírání je volba appky. Není to lékařská rada.');
+  box.append(z);
+}
+
+// ---------- přidávání ----------
+let jidlo = 'svacina';
+const stavD = (t) => { $('dStav').textContent = t; };
+function panel(z) {
+  for (const k of ['hledat', 'foto', 'rucne', 'detail']) $('z-' + k).hidden = k !== z;
+  $('zalozky').hidden = z === 'detail';
+  for (const b of $('zalozky').children) b.setAttribute('aria-selected', b.dataset.z === z);
+}
+function otevri() {
+  novyDen(); kresliDen();
+  const h = new Date().getHours();
+  jidlo = h < 10 ? 'snidane' : h >= 11 && h < 14 ? 'obed' : h >= 17 && h < 22 ? 'vecere' : 'svacina';
+  $('dNadpis').textContent = 'Přidat jídlo';
+  $('dotaz').value = ''; $('vysledky').replaceChildren(); $('odhady').replaceChildren(); $('z-rucne').reset();
+  stavD(''); panel('hledat'); kresliMoje();
+  $('pridavani').showModal();
+}
+
+async function funkce(telo) {
+  const kod = localStorage.getItem(KOD) || (LOKALNE ? 'zkouska' : '');
+  if (!kod) { $('kodBox').hidden = false; throw new Error('Zadej nahoře přístupový kód a zkus to znovu.'); }
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-kod': kod }, body: JSON.stringify(telo) })
+    .catch(() => { throw new Error('Nejde se připojit k serveru.'); });
+  if (r.status === 401) { localStorage.removeItem(KOD); $('kodBox').hidden = false; }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.chyba || 'Server odpověděl chybou ' + r.status + '.');
+  return j;
+}
+
+function radekVysledku(nazev, popis, fn) {
+  const b = tl(null, 'vysl', fn);
+  b.append(el('span', null, nazev), el('small', null, popis));
+  return b;
+}
+
+// Naposledy zapsaná jídla: jediná „databáze“, kterou appka drží
+function kresliMoje() {
+  const q = $('dotaz').value.trim();
+  const videl = new Map();
+  for (const z of [...data.zapisy].reverse()) if (!videl.has(z.nazev)) videl.set(z.nazev, z);
+  const moje = q ? vyber([...videl.values()], q, 5) : [...videl.values()].slice(0, 8);
+  const box = $('moje');
+  box.replaceChildren();
+  if (!moje.length) return;
+  box.append(el('h3', null, 'Už jsi zapsal'));
+  for (const z of moje) {
+    box.append(radekVysledku(z.nazev, `${jednotka(z)}, ${cz(porce(z).kcal)} kcal, ${z.zdroj.popis}`, () => ukazDetail([z], z.mnozstvi)));
+  }
+}
+
+let beh = 0;
+async function dohledej(dotaz) {
+  const ted = ++beh, box = $('vysledky');
+  box.replaceChildren();
+  stavD('Hledám…');
+  const mcd = el('div'), ndb = el('div'), off = el('div'), jine = el('div');
+  box.append(mcd, ndb, off, jine);
+  const poznamky = [];
+  const naplnVerejne = async () => {
+    const j = await funkce({ rezim: 'hledej', dotaz });
+    if (ted !== beh) return;
+    poznamky.push(...j.poznamky);
+    for (const [kam, zdroj, nadpis, seznam] of [[mcd, 'mcd', 'McDonald’s ČR', j.mcd], [ndb, 'ndb', 'Česká databáze potravin (NutriDatabaze)', j.ndb]]) {
+      if (!seznam.length) continue;
+      kam.append(el('h3', null, nadpis));
+      for (const p of seznam) kam.append(radekVysledku(p.nazev, (p.id.startsWith('/menu/happy-meal/') ? 'Happy Meal, ' : '') + 'ťukni pro hodnoty', () => nactiDetail(zdroj, p.id)));
+    }
+  };
+  const naplnOff = async () => {
+    const q = dotaz.replace(/[^\p{L}\p{N} ]/gu, ' ').trim();
+    const r = await fetch('https://search.openfoodfacts.org/search?langs=cs&page_size=20&fields=code,product_name,brands,nutriments&q=' + encodeURIComponent(q));
+    if (!r.ok) throw new Error('Open Food Facts teď neodpověděl.');
+    const hity = (await r.json()).hits || [];
+    if (ted !== beh) return;
+    const polozky = hity.map(zOff).filter(Boolean).slice(0, 8);
+    if (!polozky.length) return;
+    off.append(el('h3', null, 'Balené potraviny (Open Food Facts)'));
+    for (const p of polozky) off.append(radekVysledku(p.nazev, `${cz(p.hodnoty.kcal)} kcal na 100 g`, () => ukazDetail([p], 100)));
+  };
+  const vysledky = await Promise.allSettled([naplnVerejne(), naplnOff()]);
+  if (ted !== beh) return;
+  for (const v of vysledky) if (v.status === 'rejected') poznamky.push(v.reason.message);
+  if (!mcd.childElementCount && !ndb.childElementCount && !off.childElementCount) poznamky.unshift('Nic jsem nenašel. Zkus kratší název, odhad AI nebo ruční zápis.');
+  stavD(poznamky.join(' '));
+  jine.append(tl(`Nechat AI odhadnout „${dotaz}“`, 'btn druhe', () => odhadni({ rezim: 'odhad', text: dotaz })));
+}
+
+function zOff(p) {
+  const n = p.nutriments || {};
+  if (typeof n['energy-kcal_100g'] !== 'number' || !p.product_name) return null;
+  const x = (k) => (typeof n[k] === 'number' && n[k] >= 0 ? n[k] : null);
+  const znacka = [].concat(p.brands || []).map((b) => String(b).replace(/^\w\w:/, '')).join(', ');
+  return {
+    nazev: String(p.product_name).slice(0, 90) + (znacka ? ` (${znacka.slice(0, 30)})` : ''), zaklad: 100,
+    hodnoty: { kcal: n['energy-kcal_100g'], bilkoviny: x('proteins_100g'), tuky: x('fat_100g'), nasycene: x('saturated-fat_100g'), sacharidy: x('carbohydrates_100g'), cukry: x('sugars_100g'), vlaknina: x('fiber_100g'), sul: x('salt_100g') },
+    zdroj: { typ: 'off', popis: 'Open Food Facts (ODbL), zadali uživatelé', url: 'https://world.openfoodfacts.org/product/' + encodeURIComponent(p.code) },
+  };
+}
+
+async function nactiDetail(zdroj, id) {
+  stavD('Načítám hodnoty…');
+  try {
+    const j = await funkce({ rezim: 'detail', zdroj, id });
+    const dnes = new Date().toLocaleDateString('cs-CZ');
+    const popis = zdroj === 'mcd' ? `McDonald’s ČR, staženo ${dnes}` : `Na základě dat z NutriDatabaze.cz, verze ${j.verze}, ÚZEI, Praha`;
+    ukazDetail(j.varianty.map((v) => ({ nazev: v.nazev, hodnoty: v.hodnoty, zaklad: zdroj === 'mcd' ? 1 : 100, zdroj: { typ: zdroj, popis, url: j.url } })), zdroj === 'mcd' ? 1 : 100);
+  } catch (e) { stavD(e.message); }
+}
+
+// Obrazovka s množstvím; `puvodni` je upravovaný zápis
+function ukazDetail(varianty, mnozstvi, puvodni) {
+  stavD('');
+  panel('detail');
+  const box = $('z-detail');
+  let v = varianty[0];
+  if (puvodni) jidlo = puvodni.jidlo;
+  const nadpis = el('h2');
+  const volby = el('div', 'cipy');
+  const popisek = el('label'); popisek.htmlFor = 'mnozstvi';
+  const vstup = el('input'); vstup.id = 'mnozstvi'; vstup.inputMode = 'decimal';
+  vstup.value = String(mnozstvi).replace('.', ',');
+  const rychle = el('div', 'cipy');
+  const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal');
+  const jidla = el('div', 'cipy');
+  const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
+    const m = cis(vstup.value);
+    const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: puvodni?.datum ?? datum, jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
+    if (puvodni) data.zapisy = data.zapisy.map((z) => (z.id === puvodni.id ? zapis : z));
+    else data.zapisy.push(zapis);
+    uloz(); $('pridavani').close(); kresliDen();
+  });
+  const prepocti = () => {
+    const m = cis(vstup.value);
+    const ok = m !== null && m > 0 && m <= (v.zaklad === 1 ? 50 : 5000);
+    ulozit.disabled = !ok;
+    const h = skaluj(v.hodnoty, ok ? m : 0, v.zaklad);
+    hodnoty.replaceChildren(...HODNOTY.flatMap((k) => [el('span', null, NAZVY[k]), el('b', null, h[k] === null ? 'neuvedeno' : `${cz(h[k], k === 'kcal' ? 0 : 1)} ${k === 'kcal' ? 'kcal' : 'g'}`)]));
+    plet.replaceChildren(...priznaky(v.nazev, h).map(priznakEl));
+  };
+  const nastav = () => {
+    nadpis.textContent = v.nazev;
+    popisek.textContent = v.zaklad === 1 ? 'Kolik porcí' : 'Kolik gramů (u pití ml)';
+    rychle.replaceChildren(...(v.zaklad === 1 ? [0.5, 1, 2] : [50, 100, 150, 250, 350]).map((x) => tl(cz(x, 1) + (v.zaklad === 1 ? '×' : ' g'), null, () => { vstup.value = String(x).replace('.', ','); prepocti(); })));
+    zdroj.replaceChildren('Zdroj: ');
+    if (v.zdroj.url) zdroj.append(odkaz({ nazev: v.zdroj.popis, url: v.zdroj.url })); else zdroj.append(v.zdroj.popis);
+    for (const b of volby.children) b.setAttribute('aria-pressed', b.textContent === v.nazev);
+    prepocti();
+  };
+  if (varianty.length > 1) volby.append(...varianty.map((x) => tl(x.nazev, null, () => { v = x; nastav(); })));
+  const vyberJidlo = () => { for (const b of jidla.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
+  jidla.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; vyberJidlo(); }); b.dataset.j = id; return b; }));
+  vstup.oninput = prepocti;
+  box.replaceChildren(nadpis, volby, popisek, vstup, rychle, hodnoty, plet, zdroj, jidla, ulozit);
+  if (puvodni) {
+    box.append(tl('Smazat zápis', 'btn smazat', () => {
+      if (!confirm(`Smazat „${puvodni.nazev}“?`)) return;
+      data.zapisy = data.zapisy.filter((z) => z.id !== puvodni.id);
+      uloz(); $('pridavani').close(); kresliDen();
+    }));
+  } else box.append(tl('Zpět', 'btn druhe', () => panel('hledat')));
+  nastav(); vyberJidlo();
+  $('pridavani').scrollTop = 0;
+}
+
+function otevriZapis(z) {
+  $('dNadpis').textContent = 'Upravit zápis';
+  $('pridavani').showModal();
+  ukazDetail([z], z.mnozstvi, z);
+}
+
+// ---------- odhad AI ----------
+async function zmensi(soubor) {
+  const img = new Image(); img.src = URL.createObjectURL(soubor); await img.decode();
+  const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+
+async function odhadni(telo) {
+  panel('foto');
+  $('odhady').replaceChildren();
+  stavD('AI odhaduje…');
+  try {
+    const { polozky } = await funkce(telo);
+    if (!polozky.length) { stavD('AI tu žádné jídlo nepoznala. Zkus jinou fotku nebo zapiš ručně.'); return; }
+    stavD('Odhad AI. Zkontroluj, co a kolik tam je.');
+    const radky = polozky.map((p) => {
+      const r = el('div', 'odhad');
+      const ano = el('input'); ano.type = 'checkbox'; ano.checked = true; ano.setAttribute('aria-label', 'Zapsat ' + p.nazev);
+      const popis = el('div'), mal = el('small', 'mal');
+      popis.append(el('b', null, p.nazev), mal);
+      const g = el('input'); g.inputMode = 'numeric'; g.value = p.gramy; g.setAttribute('aria-label', 'Gramy: ' + p.nazev);
+      const prepocti = () => { mal.textContent = `asi ${cz(p.hodnoty.kcal * (cis(g.value) || 0) / 100)} kcal, gramy uprav vpravo`; };
+      g.oninput = prepocti; prepocti();
+      r.append(ano, popis, g, tl('Najít přesné hodnoty', 'btn druhe', () => { panel('hledat'); $('dotaz').value = p.nazev; kresliMoje(); dohledej(p.nazev); }));
+      return { r, ano, g, p };
+    });
+    const zapsat = tl('Zapsat označené', 'btn citron', () => {
+      const vybrane = radky.filter((x) => x.ano.checked);
+      if (!vybrane.length || vybrane.some((x) => !(cis(x.g.value) > 0 && cis(x.g.value) <= 5000))) { stavD('Označ aspoň jednu položku a u všech vyplň gramy.'); return; }
+      for (const { g, p } of vybrane) data.zapisy.push({ id: crypto.randomUUID(), datum, jidlo, nazev: p.nazev, hodnoty: p.hodnoty, zaklad: 100, mnozstvi: cis(g.value), zdroj: { typ: 'ai', popis: 'odhad AI, neověřeno', url: '' } });
+      uloz(); $('pridavani').close(); kresliDen();
+    });
+    $('odhady').replaceChildren(...radky.map((x) => x.r), zapsat);
+  } catch (e) { stavD(e.message); }
+}
+
+for (const id of ['fotak', 'galerie']) {
+  $(id).onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    let obrazek;
+    try { obrazek = await zmensi(f); } catch { stavD('Tenhle soubor neumím otevřít jako fotku.'); return; }
+    odhadni({ rezim: 'foto', obrazek });
+  };
+}
+
+// ---------- ovládání ----------
+function ukaz(obr) {
+  for (const id of ['dnes', 'mesic', 'profil']) $(id).hidden = id !== obr;
+  for (const b of document.querySelectorAll('nav [data-obr]')) {
+    if (b.dataset.obr === obr) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  ({ dnes: kresliDen, mesic: kresliMesic, profil: kresliProfil })[obr]();
+  window.scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll('nav [data-obr]')) b.onclick = () => ukaz(b.dataset.obr);
+$('pridat').onclick = () => { ukaz('dnes'); otevri(); };
+$('zavrit').onclick = () => $('pridavani').close();
+for (const b of $('zalozky').children) b.onclick = () => { stavD(''); panel(b.dataset.z); };
+$('dotaz').oninput = kresliMoje;
+$('hledani').onsubmit = (e) => { e.preventDefault(); const q = $('dotaz').value.trim(); if (q.length >= 2) { $('dotaz').blur(); dohledej(q); } };
+$('kodUlozit').onclick = () => { const k = $('kod').value.trim(); if (k) { localStorage.setItem(KOD, k); $('kodBox').hidden = true; stavD('Kód uložen, zkus to znovu.'); } };
+
+$('z-rucne').onsubmit = (e) => {
+  e.preventDefault();
+  const nazev = $('rNazev').value.trim();
+  const hodnoty = Object.fromEntries(HODNOTY.map((k) => [k, cis($('r-' + k).value)]));
+  if (!nazev || hodnoty.kcal === null || hodnoty.kcal > 900) { stavD('Vyplň název a kalorie na 100 g (nejvýš 900).'); return; }
+  ukazDetail([{ nazev, hodnoty, zaklad: 100, zdroj: { typ: 'rucne', popis: 'zadáno ručně', url: '' } }], 100);
+};
+
+$('denZpet').onclick = () => { datum = den(new Date(zDne(datum).getTime() - 864e5)); kresliDen(); };
+$('denDal').onclick = () => { datum = den(new Date(zDne(datum).getTime() + 864e5)); kresliDen(); };
+const posunMesic = (o) => { const d = zDne(mesicRM + '-15'); d.setMonth(d.getMonth() + o); mesicRM = den(d).slice(0, 7); kresliMesic(); };
+$('mesZpet').onclick = () => posunMesic(-1);
+$('mesDal').onclick = () => posunMesic(1);
+
+$('vahaForm').onsubmit = (e) => {
+  e.preventDefault();
+  const kg = cis($('vahaKg').value);
+  if (!(kg >= 25 && kg <= 300)) { $('vahaKg').value = ''; $('vahaKg').placeholder = 'zadej 25 až 300 kg'; return; }
+  zapisVahu(kg); $('vahaKg').value = ''; uloz(); kresliMesic();
+};
+
+$('profilForm').onsubmit = (e) => {
+  e.preventDefault();
+  const p = { pohlavi: $('pohlavi').value, vek: cis($('vek').value), vyska: cis($('vyska').value), aktivita: Number($('aktivita').value), smer: $('smer').value };
+  const kg = cis($('vaha').value);
+  if (!cil(p, kg)) { $('profilStav').textContent = 'Zkontroluj: pohlaví, věk 10 až 120, výška 100 až 230 cm, váha 25 až 300 kg.'; return; }
+  data.profil = p;
+  if (kg !== posledniVaha()) zapisVahu(kg);
+  uloz(); kresliProfil(); $('profilStav').textContent = 'Uloženo.';
+};
+
+$('export').onclick = () => {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = `kalorie-zaloha-${den()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+};
+$('import').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const platny = (z) => z && typeof z.nazev === 'string' && /^\d{4}-\d\d-\d\d$/.test(z.datum) && typeof z.hodnoty?.kcal === 'number' && z.mnozstvi > 0 && (z.zaklad === 1 || z.zaklad === 100) && z.zdroj && !/^\s*javascript:/i.test(z.zdroj.url || '');
+    if (!Array.isArray(d.zapisy) || !d.zapisy.every(platny) || !Array.isArray(d.vahy) || !d.vahy.every((v) => /^\d{4}-\d\d-\d\d$/.test(v.datum) && v.kg > 0)) throw new Error();
+    if (!confirm(`Nahradit současná data zálohou (${d.zapisy.length} zápisů)?`)) return;
+    data = { profil: d.profil || {}, zapisy: d.zapisy, vahy: d.vahy };
+    uloz(); kresliProfil(); $('dataStav').textContent = 'Obnoveno ze zálohy.';
+  } catch { $('dataStav').textContent = 'Tohle není záloha z Kalorií. Nic jsem nezměnil.'; }
+};
+$('zapomenKod').onclick = () => { localStorage.removeItem(KOD); $('dataStav').textContent = 'Kód zapomenut.'; };
+$('smazatVse').onclick = () => {
+  if (!confirm('Opravdu smazat všechna jídla, váhu i profil? Nejde to vrátit.')) return;
+  data = { profil: {}, zapisy: [], vahy: [] };
+  uloz(); $('profilForm').reset(); kresliProfil(); $('dataStav').textContent = 'Smazáno.';
+};
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) novyDen(), ukaz(document.querySelector('nav [aria-current="page"]').dataset.obr); });
+kresliDen();
+</script>
+</body>
+</html>
