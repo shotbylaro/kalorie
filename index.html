@@ -149,6 +149,18 @@
   </section>
 </main>
 
+<main id="lednice" hidden>
+  <div class="hlava"><h1>Lednice</h1></div>
+  <section class="karta">
+    <h2>Co uvařit z toho, co mám</h2>
+    <label class="btn">Vyfotit lednici<input class="skryty" type="file" id="ledniceFotak" accept="image/*" capture="environment"></label>
+    <label class="btn druhe">Vybrat z galerie<input class="skryty" type="file" id="ledniceGalerie" accept="image/*"></label>
+    <p class="mal">Fotka se pošle do AI (Gemini) a nikam se neukládá. Recepty i kalorie jsou jen odhad.</p>
+    <p class="stav" id="lStav" role="status" aria-live="polite"></p>
+    <div id="recepty"></div>
+  </section>
+</main>
+
 <main id="profil" hidden>
   <div class="hlava"><h1>Profil</h1></div>
   <section class="karta">
@@ -192,6 +204,7 @@
 <nav>
   <button data-obr="dnes" aria-current="page">Dnes</button>
   <button data-obr="mesic">Měsíc</button>
+  <button data-obr="lednice">Lednice</button>
   <button data-obr="profil">Profil</button>
   <button class="pridat" id="pridat">+ Přidat</button>
 </nav>
@@ -307,7 +320,7 @@ async function synchronizuj() {
   try {
     await zalohuj({ get data() { return data; }, set data(d) { data = d; }, stav: sync }, funkce);
     zapisDoTelefonu();
-    if (JSON.stringify(data) !== pred) ({ dnes: kresliDen, mesic: kresliMesic, profil: kresliProfil })[document.querySelector('nav [aria-current="page"]').dataset.obr]();
+    if (JSON.stringify(data) !== pred) ({ dnes: kresliDen, mesic: kresliMesic, lednice: () => {}, profil: kresliProfil })[document.querySelector('nav [aria-current="page"]').dataset.obr]();
     stavZalohy(`Zálohováno na serveru v ${new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}.`);
     if (sync.zmena) naplanuj();
   } catch (e) { stavZalohy('Nezálohováno: ' + e.message, true); }
@@ -498,14 +511,35 @@ function odNejhorsiho(seznam, kolik) {
 }
 
 // tip stojí jedno volání bezplatné AI, proto se pamatuje do dalšího jídla
+function tipEl(x, cena) {
+  const p = el('p', 'veta');
+  p.append(el('b', null, x.nazev), ` · ${cena}, ${x.kcal ?? '?'} kcal, ${x.bilkoviny ?? '?'} g bílkovin`, el('small', 'mal', x.postup));
+  return p;
+}
+
+// ---------- lednice ----------
+async function zLednice(e) {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const stav = (t) => { $('lStav').textContent = t; };
+  $('recepty').replaceChildren();
+  if (!localStorage.getItem(KOD) && !LOKALNE) return stav('Nejdřív v Profilu zadej přístupový kód.');
+  let obrazek;
+  try { obrazek = await zmensi(f); } catch { return stav('Tenhle soubor neumím otevřít jako fotku.'); }
+  stav('Koukám do lednice…');
+  const c = mujCil(), s = soucet(data.zapisy.filter((z) => z.datum === den()).map(porce));
+  try {
+    const { suroviny, tipy } = await funkce({ rezim: 'lednice', obrazek, ...(c && { kcal: Math.max(0, Math.round(c.kcal - s.kcal)), bilkoviny: Math.max(0, Math.round(c.bilkovinyOd - s.bilkoviny)) }) });
+    if (!tipy.length) return stav('AI na fotce nenašla, z čeho vařit. Vyfoť otevřenou lednici zblízka.');
+    stav('');
+    $('recepty').replaceChildren(el('p', 'mal', `Vidím: ${suroviny.join(', ')}.`), ...tipy.map((x) => tipEl(x, x.cena ? `dokoupit asi za ${x.cena} Kč` : x.cena === 0 ? 'nic nedokupuješ' : 'cena neznámá')));
+  } catch (err) { stav(err.message); }
+}
+
 const TIP = 'kalorie-tip';
 function kartaTipu(zbyva, bilkoviny, zapisy) {
   const t = el('div', 'strih'), klic = `${den()}:${zapisy.length}:${Math.round(zbyva / 100)}`;
-  const ukazTipy = (tipy) => t.replaceChildren(el('h3', null, 'Co si dát (odhad AI, ceny orientační)'), ...tipy.map((x) => {
-    const p = el('p', 'veta');
-    p.append(el('b', null, x.nazev), ` · asi ${x.cena ?? '?'} Kč, ${x.kcal ?? '?'} kcal, ${x.bilkoviny ?? '?'} g bílkovin`, el('small', 'mal', x.postup));
-    return p;
-  }));
+  const ukazTipy = (tipy) => t.replaceChildren(el('h3', null, 'Co si dát (odhad AI, ceny orientační)'), ...tipy.map((x) => tipEl(x, `asi ${x.cena ?? '?'} Kč`)));
   let ulozene = null;
   try { ulozene = JSON.parse(localStorage.getItem(TIP)); } catch { /* tip jde kdykoli získat znovu */ }
   if (ulozene?.klic === klic) { ukazTipy(ulozene.tipy); return t; }
@@ -883,6 +917,7 @@ $('eanForm').onsubmit = (e) => {
 };
 $('eanRucne').onclick = () => { stavD(''); panel('rucne'); };
 
+for (const id of ['ledniceFotak', 'ledniceGalerie']) $(id).onchange = zLednice;
 for (const id of ['fotak', 'galerie']) {
   $(id).onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = '';
@@ -895,11 +930,11 @@ for (const id of ['fotak', 'galerie']) {
 
 // ---------- ovládání ----------
 function ukaz(obr) {
-  for (const id of ['dnes', 'mesic', 'profil']) $(id).hidden = id !== obr;
+  for (const id of ['dnes', 'mesic', 'lednice', 'profil']) $(id).hidden = id !== obr;
   for (const b of document.querySelectorAll('nav [data-obr]')) {
     if (b.dataset.obr === obr) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  ({ dnes: kresliDen, mesic: kresliMesic, profil: kresliProfil })[obr]();
+  ({ dnes: kresliDen, mesic: kresliMesic, lednice: () => {}, profil: kresliProfil })[obr]();
   window.scrollTo(0, 0);
 }
 for (const b of document.querySelectorAll('nav [data-obr]')) b.onclick = () => ukaz(b.dataset.obr);

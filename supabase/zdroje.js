@@ -121,6 +121,12 @@ export function zAi(odpoved) {
   });
 }
 
+// lednice: co model na fotce vidí a recepty z toho
+export function zLednice(text) {
+  const s = JSON.parse(text).suroviny;
+  return { suroviny: (Array.isArray(s) ? s : []).filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 40)), tipy: zTip(text) };
+}
+
 // tipy od AI: jen to, co má čekaný tvar
 export function zTip(text) {
   const tipy = JSON.parse(text).tipy;
