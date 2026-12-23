@@ -62,6 +62,11 @@
   .pata { color:#fff; font-size:12.5px; margin:8px 4px; }
   .pata a { color:#fff; }
 
+  .maly { display:block; margin:2px 0 0 auto; min-height:32px; padding:4px 0; border:0; background:none; color:var(--seda); font-size:12.5px; text-decoration:underline; }
+
+  #video { display:block; width:100%; max-height:42vh; object-fit:cover; border-radius:14px; background:#000; margin-bottom:8px; }
+  #video[hidden] { display:none; }
+
   nav { position:fixed; left:0; right:0; bottom:0; background:var(--modra-t); display:flex; justify-content:center; gap:4px; padding:8px 10px max(8px, calc(env(safe-area-inset-bottom) - 14px)); z-index:2; }
   nav button { flex:1; max-width:110px; min-height:48px; border:0; border-radius:14px; background:none; color:#fff; font-weight:700; }
   nav button[aria-current="page"] { background:var(--modra); }
@@ -174,11 +179,11 @@
     <h2>Data a záloha</h2>
     <p class="mal">Deník se sám zálohuje na server, takže nezmizí ani se smazanou appkou. Stačí jednou zadat přístupový kód.</p>
     <label for="kodProfil">Přístupový kód</label>
-    <input id="kodProfil" autocomplete="off" autocapitalize="off">
+    <input id="kodProfil" type="password" autocomplete="off" autocapitalize="off">
+    <button class="maly" id="zapomenKod">Odebrat kód z telefonu</button>
     <p class="stav" id="zalohaStav" role="status"></p>
     <button class="btn druhe" id="export">Uložit zálohu do souboru</button>
     <label class="btn druhe">Obnovit ze zálohy<input class="skryty" type="file" id="import" accept="application/json,.json"></label>
-    <button class="btn druhe" id="zapomenKod">Zapomenout přístupový kód</button>
     <button class="btn smazat" id="smazatVse">Smazat všechna data</button>
     <p class="stav" id="dataStav" role="status"></p>
   </section>
@@ -196,10 +201,11 @@
   <label class="nadne">Den <input type="date" id="naDen"></label>
   <div id="kodBox" class="karta" style="border:2px solid var(--modra)" hidden>
     <label for="kod">Přístupový kód (jen poprvé)</label>
-    <div class="rada"><input id="kod" autocomplete="off" autocapitalize="off"><button class="btn" id="kodUlozit" style="margin:0">Uložit kód</button></div>
+    <div class="rada"><input id="kod" type="password" autocomplete="off" autocapitalize="off"><button class="btn" id="kodUlozit" style="margin:0">Uložit kód</button></div>
   </div>
   <div class="zalozky" id="zalozky" role="tablist">
     <button role="tab" data-z="hledat" aria-selected="true">Hledat</button>
+    <button role="tab" data-z="ean" aria-selected="false">Čár. kód</button>
     <button role="tab" data-z="foto" aria-selected="false">Foto</button>
     <button role="tab" data-z="rucne" aria-selected="false">Ručně</button>
   </div>
@@ -212,6 +218,15 @@
     </form>
     <div id="moje"></div>
     <div id="vysledky"></div>
+  </div>
+
+  <div id="z-ean" hidden>
+    <video id="video" playsinline muted hidden></video>
+    <button type="button" class="btn" id="kameraZnovu">Zapnout kameru</button>
+    <p class="mal">Obraz z kamery zůstává v telefonu a nic se neukládá, do Open Food Facts jde jen číslo.</p>
+    <form id="eanForm"><label for="ean">Nebo opiš číslo pod čárami</label>
+      <div class="rada"><input id="ean" inputmode="numeric" autocomplete="off" maxlength="17" style="flex:3"><button class="btn" style="margin:0">Dohledat</button></div></form>
+    <button type="button" class="btn druhe" id="eanRucne" hidden>Zapsat ručně</button>
   </div>
 
   <div id="z-foto" hidden>
@@ -235,7 +250,7 @@
 </dialog>
 
 <script type="module">
-import { ZDROJE, cil, mesic, poradi, priznaky, platnaData, skaluj, soucet, zalohuj, znamka } from './logika.js';
+import { ZDROJE, cil, eanPlatny, mesic, poradi, priznaky, platnaData, skaluj, soucet, zalohuj, znamka } from './logika.js';
 import { HODNOTY, vyber } from './supabase/zdroje.js';
 
 const $ = (id) => document.getElementById(id);
@@ -531,9 +546,10 @@ function kresliCil() {
 let jidlo = 'svacina';
 const stavD = (t) => { $('dStav').textContent = t; };
 function panel(z) {
-  for (const k of ['hledat', 'foto', 'rucne', 'detail']) $('z-' + k).hidden = k !== z;
+  for (const k of ['hledat', 'ean', 'foto', 'rucne', 'detail']) $('z-' + k).hidden = k !== z;
   $('zalozky').hidden = z === 'detail';
   for (const b of $('zalozky').children) b.setAttribute('aria-selected', b.dataset.z === z);
+  if (z === 'ean') zapniKameru(); else vypniKameru();
 }
 // den, do kterého se zapisuje: vždycky vidět, červeně když to není dnešek
 function naDen(d) {
@@ -548,7 +564,7 @@ function otevri() {
   const h = new Date().getHours();
   jidlo = h < 10 ? 'snidane' : h >= 11 && h < 14 ? 'obed' : h >= 17 && h < 22 ? 'vecere' : 'svacina';
   $('dNadpis').textContent = 'Přidat jídlo';
-  $('dotaz').value = ''; $('vysledky').replaceChildren(); $('odhady').replaceChildren(); $('z-rucne').reset();
+  $('dotaz').value = ''; $('vysledky').replaceChildren(); $('odhady').replaceChildren(); $('z-rucne').reset(); $('eanForm').reset(); $('eanRucne').hidden = true;
   stavD(''); panel('hledat'); kresliMoje();
   $('pridavani').showModal();
 }
@@ -627,10 +643,13 @@ async function doplnOff(v) {
   try {
     const kod = String(v.zdroj.url).split('/').pop();
     const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${kod}?fields=additives_tags,nutriscore_grade`);
-    const p = (await r.json()).product || {};
-    if (Array.isArray(p.additives_tags)) v.ecka = p.additives_tags.map((t) => String(t).replace(/^en:/, '').toUpperCase()).filter((t) => /^E\d{3,4}[A-Z]*$/.test(t));
-    if (/^[a-e]$/.test(p.nutriscore_grade)) v.nutri = p.nutriscore_grade.toUpperCase();
+    zOffZnamky(v, (await r.json()).product || {});
   } catch { /* bez éček a známky jde jídlo zapsat taky */ }
+}
+
+function zOffZnamky(v, p) {
+  if (Array.isArray(p.additives_tags)) v.ecka = p.additives_tags.map((t) => String(t).replace(/^en:/, '').toUpperCase()).filter((t) => /^E\d{3,4}[A-Z]*$/.test(t));
+  if (/^[a-e]$/.test(p.nutriscore_grade)) v.nutri = p.nutriscore_grade.toUpperCase();
 }
 
 function zOff(p) {
@@ -658,6 +677,7 @@ async function nactiDetail(zdroj, id) {
 // Obrazovka s množstvím; `puvodni` je upravovaný zápis
 function ukazDetail(varianty, mnozstvi, puvodni) {
   stavD('');
+  const zpet = $('z-ean').hidden ? 'hledat' : 'ean';
   panel('detail');
   const box = $('z-detail');
   let v = varianty[0];
@@ -675,7 +695,7 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
     return n > 0 && n <= 50 && g > 0 && n * g <= (v.zaklad === 1 ? 50 : 5000) ? Math.round(n * g * 100) / 100 : null;
   };
   const rychle = el('div', 'cipy');
-  const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal'), eckaRadek = el('p', 'mal'), znamkaRadek = el('p', 'veta');
+  const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal'), eckaRadek = el('p', 'mal'), znamkaRadek = el('p', 'veta'), slozeni = el('p', 'mal');
   const jidla = el('div', 'cipy');
   const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
     const m = celkem();
@@ -698,6 +718,8 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   };
   const nastav = () => {
     nadpis.textContent = v.nazev;
+    slozeni.hidden = v.slozeni === undefined;
+    slozeni.textContent = `Složení: ${v.slozeni || 'neuvedené.'}`;
     popisek.hidden = vstup.hidden = v.zaklad === 1;
     rychle.replaceChildren(...(v.zaklad === 1 ? [0.5, 1, 2] : [50, 100, 150, 250, 350]).map((x) => tl(cz(x, 1) + (v.zaklad === 1 ? '×' : ' g'), null, () => { (v.zaklad === 1 ? poc : vstup).value = vPole(x); prepocti(); })));
     zdroj.replaceChildren('Zdroj: ');
@@ -709,14 +731,14 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   const vyberJidlo = () => { for (const b of jidla.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
   jidla.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; vyberJidlo(); }); b.dataset.j = id; return b; }));
   vstup.oninput = prepocti;
-  box.replaceChildren(nadpis, volby, popisPoctu, kroky(poc, prepocti), popisek, vstup, rychle, znamkaRadek, hodnoty, eckaRadek, plet, zdroj, jidla, ulozit);
+  box.replaceChildren(nadpis, volby, popisPoctu, kroky(poc, prepocti), popisek, vstup, rychle, znamkaRadek, hodnoty, slozeni, eckaRadek, plet, zdroj, jidla, ulozit);
   if (puvodni) {
     box.append(tl('Smazat zápis', 'btn smazat', () => {
       if (!confirm(`Smazat „${puvodni.nazev}“?`)) return;
       data.zapisy = data.zapisy.filter((z) => z.id !== puvodni.id);
       uloz(); $('pridavani').close(); kresliDen();
     }));
-  } else box.append(tl('Zpět', 'btn druhe', () => panel('hledat')));
+  } else box.append(tl('Zpět', 'btn druhe', () => { stavD(''); panel(zpet); }));
   nastav(); vyberJidlo();
   // éčka se dotahují až pro vybranou balenou potravinu
   if (v.zdroj.typ === 'off' && !v.ecka) doplnOff(v).then(prepocti);
@@ -770,6 +792,96 @@ async function odhadni(telo) {
     $('odhady').replaceChildren(...radky.map((x) => x.r), zapsat);
   } catch (e) { stavD(e.message); }
 }
+
+// ---------- čárový kód ----------
+// iPhone nemá BarcodeDetector, takže čte ZBar přímo v telefonu. Verze i otisk napevno: běží vedle přístupového kódu.
+const ZBAR = 'https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/inlined/index.js';
+const ZBAR_OTISK = 'sha256-NwI1wGBCr8x7qsdW5PFSWfimGAX8CR8F0BS11blTCYM=';
+let zbar;
+const nactiZbar = () => zbar ||= new Promise((ok, ne) => {
+  const s = document.createElement('script');
+  s.src = ZBAR; s.integrity = ZBAR_OTISK; s.crossOrigin = 'anonymous';
+  s.onload = () => ok(window.zbarWasm);
+  s.onerror = () => { zbar = null; s.remove(); ne(new Error('Čtečka se nenačetla. Opiš číslo pod čárami.')); };
+  document.head.append(s);
+});
+
+// živé čtení z kamery: snímky se jen prohlížejí v paměti, nic se neukládá
+let kamera = 0, proud = null;
+function vypniKameru() {
+  kamera++;
+  proud?.getTracks().forEach((t) => t.stop()); proud = null;
+  $('video').srcObject = null; $('video').hidden = true; $('kameraZnovu').hidden = false;
+}
+
+async function zapniKameru() {
+  vypniKameru();
+  const ted = kamera;
+  $('kameraZnovu').hidden = true; $('eanRucne').hidden = true;
+  stavD('Zapínám kameru…');
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Tady kamera nejde. Opiš číslo pod čárami.');
+    const ctecka = await nactiZbar();
+    if (ted !== kamera) return;
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } });
+    if (ted !== kamera) { s.getTracks().forEach((t) => t.stop()); return; }
+    proud = s;
+    const video = $('video');
+    video.srcObject = s; video.hidden = false;
+    await video.play();
+    stavD('Namiř kameru na čárový kód.');
+    const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    while (ted === kamera) {
+      if (video.videoWidth) {
+        c.width = video.videoWidth; c.height = video.videoHeight; g.drawImage(video, 0, 0);
+        const kod = (await ctecka.scanImageData(g.getImageData(0, 0, c.width, c.height))).map((x) => x.decode()).find(eanPlatny);
+        if (kod && ted === kamera) {
+          vypniKameru(); navigator.vibrate?.(60);
+          $('ean').value = kod; dohledejKod(kod); return;
+        }
+      }
+      await new Promise((ok) => setTimeout(ok, 200));
+    }
+  } catch (e) {
+    if (ted !== kamera) return;
+    vypniKameru();
+    stavD(e.name === 'NotAllowedError' ? 'Kamera není povolená. Povol ji v nastavení telefonu, nebo opiš číslo pod čárami.'
+      : e.name === 'Error' ? e.message : 'Kamera se nespustila. Opiš číslo pod čárami.');
+  }
+}
+
+// nenalezeno nebo nepřečteno: říct proč a nabídnout ruční zápis
+function eanNejde(proc) { stavD(proc); $('eanRucne').hidden = false; }
+
+async function dohledejKod(kod) {
+  const ted = ++beh;
+  $('eanRucne').hidden = true;
+  stavD(`Hledám ${kod}…`);
+  let p;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${kod}?fields=code,product_name,brands,nutriments,ingredients_text_cs,ingredients_text,additives_tags,nutriscore_grade`);
+    if (!r.ok && r.status !== 404) throw new Error();
+    p = (await r.json()).product;
+  } catch { if (ted === beh) eanNejde('Open Food Facts teď neodpověděl. Zkus to za chvíli, nebo zapiš ručně.'); return; }
+  if (ted !== beh || $('z-ean').hidden || !$('pridavani').open) return;
+  if (!p) { eanNejde(`Kód ${kod} v Open Food Facts není. Opiš hodnoty z obalu ručně.`); return; }
+  const v = zOff({ ...p, code: kod });
+  if (!v) { eanNejde(`Open Food Facts kód ${kod} zná, ale chybí mu název nebo kalorie. Opiš je z obalu ručně.`); return; }
+  v.slozeni = String(p.ingredients_text_cs || p.ingredients_text || '').slice(0, 1500);
+  zOffZnamky(v, p);
+  ukazDetail([v], 100);
+}
+
+$('kameraZnovu').onclick = zapniKameru;
+$('pridavani').addEventListener('close', vypniKameru);
+$('eanForm').onsubmit = (e) => {
+  e.preventDefault();
+  vypniKameru();
+  const kod = $('ean').value.replace(/\s/g, '');
+  if (!eanPlatny(kod)) { stavD('Tohle číslo nesedí. Zkontroluj ho: má 8, 12 nebo 13 číslic.'); return; }
+  $('ean').blur(); dohledejKod(kod);
+};
+$('eanRucne').onclick = () => { stavD(''); panel('rucne'); };
 
 for (const id of ['fotak', 'galerie']) {
   $(id).onchange = async (e) => {
@@ -852,7 +964,10 @@ $('import').onchange = async (e) => {
     uloz(); kresliProfil(); $('dataStav').textContent = 'Obnoveno ze zálohy.';
   } catch { $('dataStav').textContent = 'Tohle není záloha z Kalorií. Nic jsem nezměnil.'; }
 };
-$('zapomenKod').onclick = () => { localStorage.removeItem(KOD); $('kodProfil').value = ''; $('dataStav').textContent = 'Kód zapomenut.'; synchronizuj(); };
+$('zapomenKod').onclick = () => {
+  if (!confirm('Odebrat přístupový kód z tohoto telefonu? Deník ani záloha na serveru se nesmažou, jen se přestane zálohovat, dokud kód nezadáš znovu.')) return;
+  localStorage.removeItem(KOD); $('kodProfil').value = $('kod').value = ''; $('dataStav').textContent = 'Kód odebrán.'; synchronizuj();
+};
 $('kodProfil').oninput = () => { const k = $('kodProfil').value.trim(); if (k) { localStorage.setItem(KOD, k); naplanuj(1500); } };
 $('smazatVse').onclick = () => {
   if (!confirm('Opravdu smazat všechna jídla, váhu i profil, tady i v záloze na serveru? Starší denní kopie na serveru zůstanou.')) return;
@@ -862,6 +977,7 @@ $('smazatVse').onclick = () => {
 };
 
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !$('z-ean').hidden) vypniKameru(); // kamera neběží na pozadí
   if (document.hidden) { if (sync.zmena) synchronizuj(); return; }
   novyDen(); ukaz(document.querySelector('nav [aria-current="page"]').dataset.obr); naplanuj(0);
 });

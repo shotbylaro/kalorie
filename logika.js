@@ -253,3 +253,9 @@ export async function zalohuj(tady, volej) {
   }
   throw new Error('Zálohu zrovna mění jiné zařízení, zkusím to později.');
 }
+
+// EAN-8, UPC-A a EAN-13: kontrolní číslice odhalí překlep nebo špatné přečtení
+export function eanPlatny(kod) {
+  if (!/^(\d{8}|\d{12}|\d{13})$/.test(kod)) return false;
+  return [...kod].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+}
