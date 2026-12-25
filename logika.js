@@ -90,7 +90,7 @@ export function priznaky(nazev, porce, ecka) {
   if (porce.sul >= 1.5) {
     out.push({ id: 'sul', ikona: '🧂', stitek: 'hodně soli', text: 'Hodně soli může zadržovat vodu a způsobit otoky.', sila: 'uvádí American Heart Association, u každého jinak silné', zdroj: ZDROJE.sul });
   }
-  if (!/nealko|bez alkoholu|0,0|zero|hroznov/.test(n) && /\b(pivo|piva|vino|vina|vodka|rum|gin|whisky|whiskey|liker|slivovice|becherovka|fernet|tequila|prosecco|sekt|cider|aperol|mojito|spritz|lezak|radler)\b/.test(n)) {
+  if (!/nealko|bez alkoholu|0,0|zero|hroznov/.test(n) && /\b(pivo|piva|vino|vina|vodka|rum|gin|whisky|whiskey|liker|slivovice|becherovka|fernet|tequila|prosecco|sekt|cider|aperol|mojito|spritz|lezak|radler|alkohol)\b/.test(n)) {
     out.push({ id: 'alkohol', ikona: '🍺', stitek: 'alkohol', text: 'U lidí s rosaceou umí alkohol spustit zarudnutí obličeje, nejčastěji červené víno.', sila: 'běžný spouštěč, ne u všech', zdroj: ZDROJE.rosacea });
   }
   if (/chilli|chili|paliv[eay]|jalapen|wasabi|tabasco|habanero|sriracha|kimchi/.test(n)) {
@@ -106,12 +106,12 @@ export function priznaky(nazev, porce, ecka) {
 // Nutri-Score 2023 pro obecné potraviny a nápoje, prahy jako v Open Food Facts (Nutriscore.pm).
 // shortcut: podíl ovoce a zeleniny neznáme (počítá se 0) a tuky s ořechy mají jiný vzorec, ty známku nedostanou.
 const bodu = (x, prahy) => prahy.filter((p) => x > p).length;
-const ALKO = /\b(pivo|piva|vino|vina|vodka|rum|gin|whisky|whiskey|liker|slivovice|becherovka|fernet|tequila|prosecco|sekt|cider|aperol|mojito|spritz|lezak|radler)\b/;
+const ALKO = /\b(pivo|piva|vino|vina|vodka|rum|gin|whisky|whiskey|liker|slivovice|becherovka|fernet|tequila|prosecco|sekt|cider|aperol|mojito|spritz|lezak|radler|alkohol)\b/;
 export function nutriscore(h, nazev = '', ecka) {
   const n = norm(nazev);
   if (/\bvoda\b|perliva|neperliva/.test(n) && !(h?.kcal > 1) && !(h?.cukry > 0)) return 'A';
   if (!h || ['kcal', 'cukry', 'nasycene', 'sul'].some((k) => typeof h[k] !== 'number')) return null;
-  if ((ALKO.test(n) && !/nealko/.test(n)) || /\b(olej|maslo|sadlo|orechy?|mandle|arasidy|kesu|pistacie|seminka)\b/.test(n)) return null;
+  if ((ALKO.test(n) && !/nealko|hroznov/.test(n)) || /\b(olej|maslo|sadlo|orechy?|mandle|arasidy|kesu|pistacie|seminka)\b/.test(n)) return null;
   const napoj = /\b(cola|kola|limonada|dzus|juice|napoj|sprite|fanta|pepsi|caj|kava|latte|cappuccino|smoothie|shake|mleko|redbull|monster|energy drink|nealko)\b/.test(n);
   const sladidlo = Array.isArray(ecka) && ecka.some((e) => /^E9(50|51|52|54|55|60[A-D]?|61|62|69)$/.test(e));
   const spatne = bodu(h.kcal * 4.184, napoj ? [30, 90, 150, 210, 240, 270, 300, 330, 360, 390] : [335, 670, 1005, 1340, 1675, 2010, 2345, 2680, 3015, 3350])
@@ -258,4 +258,51 @@ export async function zalohuj(tady, volej) {
 export function eanPlatny(kod) {
   if (!/^(\d{8}|\d{12}|\d{13})$/.test(kod)) return false;
   return [...kod].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+}
+
+// ---------- vestavěná jídla a skládání z víc částí (bez sítě i bez AI) ----------
+export const polozka = ([nazev, porce, h, slova, fdc]) => ({
+  nazev, porce, slova, zaklad: 100,
+  hodnoty: Object.fromEntries(HODNOTY.map((k, i) => [k, h[i]])),
+  zdroj: fdc
+    ? { typ: 'usda', popis: 'USDA FoodData Central (americké průměry)', url: `https://fdc.nal.usda.gov/food-details/${fdc}/nutrients` }
+    : { typ: 'recept', popis: 'spočítáno z obvyklého receptu, jen přibližně', url: '' },
+});
+
+// české koncovky: delší slovo smí mít jiný konec (rohlíky, omáčkou, knedlíkem, kaši)
+function sedi(slovo, q) {
+  if (slovo.startsWith(q)) return true;
+  if (q.length >= 8) return slovo.startsWith(q.slice(0, -3));
+  if (q.length >= 6) return slovo.startsWith(q.slice(0, -2));
+  if (q.length === 5) return slovo.startsWith(q.slice(0, -1)) || slovo === q.slice(0, 3);
+  return q.length === 4 && slovo.length <= 4 && slovo.startsWith(q.slice(0, 3));
+}
+const slovaZ = (t) => norm(t).split(/[^a-z0-9]+/).filter(Boolean);
+
+// Nejdřív jídla, jejichž název hledaným slovem začíná, pak ta, co ho mají uvnitř; jinak pořadí seznamu.
+export function najdi(seznam, dotaz, max = 8) {
+  const q = slovaZ(dotaz).filter((s) => s.length > 1);
+  if (!q.length) return [];
+  return seznam.flatMap((p, i) => {
+    const nazev = slovaZ(p.nazev), vse = [...nazev, ...slovaZ(p.slova || '')];
+    if (!q.every((s) => vse.some((w) => sedi(w, s)))) return [];
+    const body = nazev[0] === q[0] ? 0 : sedi(nazev[0], q[0]) ? 1 : nazev.includes(q[0]) ? 2 : 3;
+    return [{ p, body, i }];
+  }).sort((a, b) => a.body - b.body || a.i - b.i).slice(0, max).map((x) => x.p);
+}
+
+// „2 rohlíky + 200 g bramborové kaše, omáčka“ na jednotlivé části s počtem a gramy
+export function rozeber(text) {
+  return String(text).split(/\s*(?:\+|;|,(?!\d)|\bplus\b)\s*/i).flatMap((cast) => {
+    let dotaz = cast.trim(), pocet = 1, gramy = null;
+    const g = dotaz.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|dl|l)(?![\p{L}])/iu);
+    if (g) {
+      gramy = Number(g[1].replace(',', '.')) * ({ kg: 1000, l: 1000, dl: 100 }[g[2].toLowerCase()] || 1);
+      dotaz = dotaz.replace(g[0], ' ');
+    }
+    const n = dotaz.trim().match(/^(\d{1,2})\s*(?:x|×|ks)?\s+/i);
+    if (n) { pocet = Number(n[1]) || 1; dotaz = dotaz.trim().slice(n[0].length); }
+    dotaz = dotaz.replace(/\s+/g, ' ').trim();
+    return dotaz ? [{ dotaz, pocet, gramy }] : [];
+  });
 }

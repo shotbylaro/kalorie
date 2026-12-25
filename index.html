@@ -102,6 +102,10 @@
   .ns-A { background:#038141; } .ns-B { background:#85bb2f; color:var(--ink); } .ns-C { background:#fecb02; color:var(--ink); } .ns-D { background:#ee8100; color:var(--ink); } .ns-E { background:#c92a16; }
   .kroky { display:flex; gap:8px; } .kroky input { flex:1; min-width:0; text-align:center; }
   .kroky button { flex:none; width:52px; min-height:46px; border:0; border-radius:12px; background:var(--modra); color:#fff; font-size:24px; font-weight:800; }
+  .cast { border-bottom:1px solid var(--linka); padding:10px 0; display:flex; flex-direction:column; gap:8px; }
+  .cast .veta { margin:0; } .cast .btn { margin:0; }
+  .cast .radka { display:flex; align-items:center; gap:10px; } .cast .radka .kroky { flex:1; min-width:0; } .cast .radka .kroky button { width:44px; }
+  .cast .gramy { display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; } .cast .gramy[hidden] { display:none; } .cast .gramy input { width:76px; }
   .odhad .kroky { grid-column:2; }
   .odhad .gramy { grid-column:2; display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap; } .odhad .gramy input { width:96px; }
   .odhad { display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; border-bottom:1px solid var(--linka); padding:10px 0; }
@@ -152,7 +156,7 @@
 <main id="lednice" hidden>
   <div class="hlava"><h1>Lednice</h1></div>
   <section class="karta">
-    <h2>Co uvařit z toho, co mám</h2>
+    <h2>Jídelníček z toho, co mám</h2>
     <label class="btn">Vyfotit lednici<input class="skryty" type="file" id="ledniceFotak" accept="image/*" capture="environment"></label>
     <label class="btn druhe">Vybrat z galerie<input class="skryty" type="file" id="ledniceGalerie" accept="image/*"></label>
     <p class="mal">Fotka se pošle do AI (Gemini) a nikam se neukládá. Recepty i kalorie jsou jen odhad.</p>
@@ -226,9 +230,10 @@
 
   <div id="z-hledat">
     <form id="hledani" class="rada" role="search">
-      <input id="dotaz" type="search" autofocus placeholder="Big Mac, knedlík, jogurt…" aria-label="Název jídla" enterkeyhint="search" autocomplete="off" style="flex:3">
+      <input id="dotaz" type="search" autofocus placeholder="knedlík, maso + rýže…" aria-label="Název jídla" enterkeyhint="search" autocomplete="off" style="flex:3">
       <button class="btn" style="margin:0">Dohledat</button>
     </form>
+    <p class="mal" id="napoveda" style="margin-top:8px">Víc věcí najednou odděl plusem nebo čárkou: kuřecí prsa + bramborová kaše + omáčka.</p>
     <div id="moje"></div>
     <div id="vysledky"></div>
   </div>
@@ -263,8 +268,9 @@
 </dialog>
 
 <script type="module">
-import { ZDROJE, cil, eanPlatny, mesic, poradi, priznaky, platnaData, skaluj, soucet, zalohuj, znamka } from './logika.js';
-import { HODNOTY, vyber } from './supabase/zdroje.js';
+import { POTRAVINY } from './potraviny.js';
+import { ZDROJE, cil, eanPlatny, najdi, polozka, rozeber, mesic, poradi, priznaky, platnaData, skaluj, soucet, zalohuj, znamka } from './logika.js';
+import { HODNOTY } from './supabase/zdroje.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -620,19 +626,116 @@ function radekVysledku(nazev, popis, fn) {
   return b;
 }
 
-// Naposledy zapsaná jídla: jediná „databáze“, kterou appka drží
-function kresliMoje() {
-  const q = $('dotaz').value.trim();
+const ZAKLADNI = POTRAVINY.map(polozka);
+
+function cipyJidel() {
+  const box = el('div', 'cipy');
+  const oznac = () => { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
+  box.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; oznac(); }); b.dataset.j = id; return b; }));
+  oznac();
+  return box;
+}
+
+// dřív zapsaná jídla, každé jednou, poslední napřed
+function mojeJidla() {
   const videl = new Map();
   for (const z of [...data.zapisy].reverse()) if (!videl.has(z.nazev)) videl.set(z.nazev, z);
-  const moje = q ? vyber([...videl.values()], q, 5) : [...videl.values()].slice(0, 8);
-  const box = $('moje');
+  return [...videl.values()];
+}
+const popisMoje = (z) => `${jednotka(z)}, ${cz(porce(z).kcal)} kcal, ${z.zdroj.popis}`;
+
+// „rohlík s máslem a šunkou“: na části se dělí, jen když celek nic nenajde
+function castiDotazu(q) {
+  const casti = rozeber(q);
+  if (casti.length !== 1 || najdi(ZAKLADNI, casti[0].dotaz, 1).length || najdi(mojeJidla(), casti[0].dotaz, 1).length) return casti;
+  return rozeber(q.replace(/\s+(a|s|se)\s+/gi, ' + '));
+}
+
+// funguje hned při psaní, bez sítě i bez AI: co už jsi zapsal a vestavěná jídla
+function kresliMoje() {
+  const q = $('dotaz').value.trim(), box = $('moje'), casti = castiDotazu(q);
   box.replaceChildren();
-  if (!moje.length) return;
-  box.append(el('h3', null, 'Už jsi zapsal'));
-  for (const z of moje) {
-    box.append(radekVysledku(z.nazev, `${jednotka(z)}, ${cz(porce(z).kcal)} kcal, ${z.zdroj.popis}`, () => ukazDetail([z], z.mnozstvi)));
+  $('napoveda').hidden = !!q;
+  if (casti.length > 1) { if (rozeber(q).length > 1) { $('vysledky').replaceChildren(); stavD(''); } kresliSkladani(casti, box); return; }
+  const c = casti[0];
+  const vsechno = mojeJidla();
+  const moje = c ? najdi(vsechno, c.dotaz, 5) : vsechno.slice(0, 8);
+  if (moje.length) {
+    box.append(el('h3', null, 'Už jsi zapsal'));
+    for (const z of moje) box.append(radekVysledku(z.nazev, popisMoje(z), () => ukazDetail([z], z.mnozstvi)));
   }
+  const zakladni = c ? najdi(ZAKLADNI, c.dotaz, 12) : [];
+  if (zakladni.length) {
+    box.append(el('h3', null, 'Základní jídla'));
+    for (const p of zakladni) {
+      box.append(radekVysledku(p.nazev, `${cz(p.hodnoty.kcal)} kcal na 100 g, porce ${p.porce} g`, () => ukazDetail([p], p.zaklad === 100 ? (c.gramy || p.porce) * c.pocet : c.pocet)));
+    }
+  }
+}
+
+// „maso + kaše + omáčka“: ke každé části vybrat jídlo a gramy a zapsat najednou
+function kresliSkladani(casti, box) {
+  const vsechno = mojeJidla();
+  const radky = casti.map((c) => {
+    const moje = najdi(vsechno, c.dotaz, 3).map((z) => ({ ...z, porce: z.zaklad === 1 ? 1 : z.kus || z.mnozstvi, moje: true }));
+    const volby = [...moje, ...najdi(ZAKLADNI, c.dotaz, 25).filter((p) => !moje.some((m) => m.nazev === p.nazev))];
+    return { c, volby };
+  });
+  const znam = radky.filter((r) => r.volby.length);
+  const celkem = el('p', 'celkem'), jidla = cipyJidel();
+  const ulozit = tl('', 'btn citron', () => {
+    for (const r of znam) {
+      const v = r.v, zapis = { id: crypto.randomUUID(), datum: zvolenyDen(), jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: r.mnozstvi(), zdroj: v.zdroj };
+      for (const k of ['ecka', 'nutri', 'na100']) if (v[k]) zapis[k] = v[k];
+      if (v.zaklad !== 1) zapis.kus = cis(r.g.value);
+      data.zapisy.push(zapis);
+    }
+    datum = zvolenyDen(); uloz(); $('pridavani').close(); kresliDen();
+  });
+  const prepocti = () => {
+    let kcal = 0, ok = znam.length > 0;
+    for (const r of znam) {
+      const m = r.mnozstvi();
+      r.kcal.textContent = m === null ? 'zkontroluj počet a gramy' : `${cz(skaluj(r.v.hodnoty, m, r.v.zaklad).kcal)} kcal`;
+      if (m === null) ok = false; else kcal += skaluj(r.v.hodnoty, m, r.v.zaklad).kcal;
+    }
+    celkem.textContent = `Dohromady ${cz(kcal)} kcal`;
+    ulozit.disabled = !ok;
+    ulozit.textContent = znam.length === radky.length ? 'Zapsat všechno' : `Zapsat ${znam.length} z ${radky.length}`;
+  };
+  box.append(el('h3', null, 'Poskládané jídlo'));
+  for (const r of radky) {
+    const d = el('div', 'cast');
+    box.append(d);
+    if (!r.volby.length) {
+      d.append(el('p', 'veta spatne', `„${r.c.dotaz}“ neznám.`), tl('Dohledat zvlášť', 'btn druhe', () => { $('dotaz').value = r.c.dotaz; kresliMoje(); dohledej(r.c.dotaz); }));
+      continue;
+    }
+    const vyberPole = el('select'); vyberPole.setAttribute('aria-label', `Které jídlo je „${r.c.dotaz}“`);
+    vyberPole.append(...r.volby.map((p, i) => { const o = el('option', null, p.moje ? `${p.nazev} (už jsi zapsal)` : p.nazev); o.value = i; return o; }));
+    r.g = el('input'); r.g.inputMode = 'decimal';
+    const n = el('input'); n.value = vPole(r.c.pocet); n.setAttribute('aria-label', 'Počet: ' + r.c.dotaz);
+    const gramy = el('label', 'gramy', 'g '); gramy.append(r.g); r.g.setAttribute('aria-label', 'Gramy jednoho kusu: ' + r.c.dotaz);
+    r.kcal = el('small', 'mal');
+    r.mnozstvi = () => {
+      const pocet = cis(n.value), g = r.v.zaklad === 1 ? 1 : cis(r.g.value);
+      return pocet > 0 && pocet <= 50 && g > 0 && pocet * g <= (r.v.zaklad === 1 ? 50 : 5000) ? Math.round(pocet * g * 100) / 100 : null;
+    };
+    const zvol = () => {
+      r.v = r.volby[vyberPole.value];
+      gramy.hidden = r.v.zaklad === 1;
+      r.g.value = vPole(r.v.zaklad === 1 ? 1 : r.c.gramy || r.v.porce);
+      prepocti();
+    };
+    vyberPole.onchange = zvol; r.g.oninput = () => prepocti();
+    const radka = el('div', 'radka'); radka.append(kroky(n, () => prepocti()), gramy);
+    d.append(vyberPole, radka, r.kcal);
+    r.zvol = zvol;
+  }
+  box.append(celkem, jidla, ulozit);
+  for (const r of znam) r.v = r.volby[0];
+  for (const r of znam) r.g.value = vPole(r.v.zaklad === 1 ? 1 : r.c.gramy || r.v.porce);
+  for (const r of znam) r.zvol();
 }
 
 let beh = 0;
@@ -644,6 +747,7 @@ async function dohledej(dotaz) {
   box.append(mcd, ndb, off, jine);
   const poznamky = [];
   const naplnVerejne = async () => {
+    if (!localStorage.getItem(KOD) && !LOKALNE) { poznamky.push('McDonald’s a českou databázi prohledám jen s přístupovým kódem.'); return; }
     const j = await funkce({ rezim: 'hledej', dotaz });
     if (ted !== beh) return;
     poznamky.push(...j.poznamky);
@@ -667,7 +771,7 @@ async function dohledej(dotaz) {
   const vysledky = await Promise.allSettled([naplnVerejne(), naplnOff()]);
   if (ted !== beh) return;
   for (const v of vysledky) if (v.status === 'rejected') poznamky.push(v.reason.message);
-  if (!mcd.childElementCount && !ndb.childElementCount && !off.childElementCount) poznamky.unshift('Nic jsem nenašel. Zkus kratší název, odhad AI nebo ruční zápis.');
+  if (!mcd.childElementCount && !ndb.childElementCount && !off.childElementCount && !$('moje').childElementCount) poznamky.unshift('Nic jsem nenašel. Zkus kratší název, odhad AI nebo ruční zápis.');
   stavD(poznamky.join(' '));
   jine.append(tl(`Nechat AI odhadnout „${dotaz}“`, 'btn druhe', () => odhadni({ rezim: 'odhad', text: dotaz })));
   if (!mcd.childElementCount && !ndb.childElementCount) box.prepend(jine);
@@ -730,7 +834,7 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
   };
   const rychle = el('div', 'cipy');
   const hodnoty = el('div', 'hodnoty'), plet = el('div'), zdroj = el('p', 'mal'), eckaRadek = el('p', 'mal'), znamkaRadek = el('p', 'veta'), slozeni = el('p', 'mal');
-  const jidla = el('div', 'cipy');
+  const jidla = cipyJidel();
   const ulozit = tl(puvodni ? 'Uložit změnu' : 'Zapsat', 'btn citron', () => {
     const m = celkem();
     const zapis = { id: puvodni?.id ?? crypto.randomUUID(), datum: zvolenyDen(), jidlo, nazev: v.nazev, hodnoty: v.hodnoty, zaklad: v.zaklad, mnozstvi: m, zdroj: v.zdroj };
@@ -762,8 +866,6 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
     prepocti();
   };
   if (varianty.length > 1) volby.append(...varianty.map((x) => tl(x.nazev, null, () => { v = x; nastav(); })));
-  const vyberJidlo = () => { for (const b of jidla.children) b.setAttribute('aria-pressed', b.dataset.j === jidlo); };
-  jidla.append(...JIDLA.map(([id, n]) => { const b = tl(n, null, () => { jidlo = id; vyberJidlo(); }); b.dataset.j = id; return b; }));
   vstup.oninput = prepocti;
   box.replaceChildren(nadpis, volby, popisPoctu, kroky(poc, prepocti), popisek, vstup, rychle, znamkaRadek, hodnoty, slozeni, eckaRadek, plet, zdroj, jidla, ulozit);
   if (puvodni) {
@@ -773,7 +875,7 @@ function ukazDetail(varianty, mnozstvi, puvodni) {
       uloz(); $('pridavani').close(); kresliDen();
     }));
   } else box.append(tl('Zpět', 'btn druhe', () => { stavD(''); panel(zpet); }));
-  nastav(); vyberJidlo();
+  nastav();
   // éčka se dotahují až pro vybranou balenou potravinu
   if (v.zdroj.typ === 'off' && !v.ecka) doplnOff(v).then(prepocti);
   $('pridavani').scrollTop = 0;
@@ -942,7 +1044,13 @@ $('pridat').onclick = () => { ukaz('dnes'); otevri(); };
 $('zavrit').onclick = () => $('pridavani').close();
 for (const b of $('zalozky').children) b.onclick = () => { stavD(''); panel(b.dataset.z); };
 $('dotaz').oninput = kresliMoje;
-$('hledani').onsubmit = (e) => { e.preventDefault(); const q = $('dotaz').value.trim(); if (q.length >= 2) { $('dotaz').blur(); dohledej(q); } };
+$('hledani').onsubmit = (e) => {
+  e.preventDefault();
+  const q = $('dotaz').value.trim();
+  if (q.length < 2) return;
+  $('dotaz').blur();
+  if (rozeber(q).length < 2) dohledej(q); // složené jídlo se vybírá z toho, co už je na obrazovce
+};
 $('kod').oninput = () => { const k = $('kod').value.trim(); if (k) localStorage.setItem(KOD, k); };
 $('kodUlozit').onclick = () => { const k = $('kod').value.trim(); if (k) { localStorage.setItem(KOD, k); $('kodBox').hidden = true; stavD('Kód uložen, zkus to znovu.'); } };
 
