@@ -333,6 +333,12 @@
     <button class="btn smazat" id="smazatVse">Smazat všechna data</button>
     <p class="stav" id="dataStav" role="status"></p>
   </section>
+  <section class="karta">
+    <h2>Verze appky</h2>
+    <p class="mal" id="verze"></p>
+    <button class="btn" id="aktualizovat">Aktualizovat appku</button>
+    <p class="stav" id="verzeStav" role="status"></p>
+  </section>
 </main>
 
 <nav>
@@ -1768,6 +1774,19 @@ $('import').onchange = async (e) => {
     data = { profil: d.profil || {}, zapisy: d.zapisy, vahy: d.vahy, treninky: d.treninky || [], dny: d.dny || [], cile: d.cile || [], ...(d.navyky && { navyky: d.navyky }) };
     uloz(); kresliProfil(); $('dataStav').textContent = 'Obnoveno ze zálohy.';
   } catch { $('dataStav').textContent = 'Tohle není záloha z Kalorií. Nic jsem nezměnil.'; }
+};
+// čas nasazení posílá server sám (Last-Modified), verzi není potřeba ručně přepisovat
+$('verze').textContent = `Aktualizováno ${new Date(document.lastModified).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+// appka z plochy drží staré soubory v paměti: stáhnout je znovu a teprve pak načíst
+$('aktualizovat').onclick = async () => {
+  $('aktualizovat').disabled = true; $('verzeStav').textContent = 'Stahuju…';
+  try {
+    for (const f of [location.href, 'logika.js', 'trenink.js', 'piktogramy.js', 'potraviny.js', 'supabase/zdroje.js']) {
+      const r = await fetch(f, { cache: 'reload' });
+      if (!r.ok) throw new Error();
+    }
+    location.reload();
+  } catch { $('verzeStav').textContent = 'Nepovedlo se stáhnout. Zkus to s internetem znovu.'; $('aktualizovat').disabled = false; }
 };
 $('zapomenKod').onclick = () => {
   if (!confirm('Odebrat přístupový kód z tohoto telefonu? Deník ani záloha na serveru se nesmažou, jen se přestane zálohovat, dokud kód nezadáš znovu.')) return;
