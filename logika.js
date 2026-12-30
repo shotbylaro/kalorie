@@ -213,7 +213,7 @@ export function mesic(zapisy, vahy, c, rm, dnes) {
 }
 
 // ---------- záloha na serveru ----------
-export const prazdna = (d) => !d.zapisy.length && !d.vahy.length && !d.treninky?.length && !d.dny?.length && !d.cile?.length && !Object.keys(d.profil || {}).length;
+export const prazdna = (d) => !d.zapisy.length && !d.vahy.length && !d.treninky?.length && !d.dny?.length && !d.cile?.length && !d.navyky?.length && !Object.keys(d.profil || {}).length;
 
 const DATUM = /^\d{4}-\d\d-\d\d$/;
 const platnyZapis = (z) => z && typeof z.nazev === 'string' && DATUM.test(z.datum) && typeof z.hodnoty?.kcal === 'number' && z.mnozstvi > 0
@@ -221,11 +221,11 @@ const platnyZapis = (z) => z && typeof z.nazev === 'string' && DATUM.test(z.datu
 const platnaVaha = (v) => DATUM.test(v.datum) && v.kg > 0;
 const platnyTrenink = (t) => t && typeof t.id === 'string' && DATUM.test(t.datum) && typeof t.typ === 'string' && Array.isArray(t.cviky) && t.cviky.every((c) => typeof c?.n === 'string' && Array.isArray(c.s));
 const platnyDen = (x) => x && DATUM.test(x.datum);
-const platnyCil = (x) => x && DATUM.test(x.od) && DATUM.test(x.potvrzeno) && [1, 2].includes(x.mesicu) && ['nabrat', 'zhubnout', 'udrzet'].includes(x.typ);
+const platnyCil = (x) => x && DATUM.test(x.od) && DATUM.test(x.potvrzeno) && [1, 2, 3].includes(x.mesicu) && ['nabrat', 'zhubnout', 'udrzet'].includes(x.typ);
 // treninky a dny ve starších zálohách nejsou
 const volitelne = (a, ok) => a === undefined || (Array.isArray(a) && a.every(ok));
 export const platnaData = (d) => Array.isArray(d?.zapisy) && d.zapisy.every(platnyZapis) && Array.isArray(d.vahy) && d.vahy.every(platnaVaha)
-  && volitelne(d.treninky, platnyTrenink) && volitelne(d.dny, platnyDen) && volitelne(d.cile, platnyCil);
+  && volitelne(d.treninky, platnyTrenink) && volitelne(d.dny, platnyDen) && volitelne(d.cile, platnyCil) && volitelne(d.navyky, (x) => typeof x === 'string');
 
 // spojí dvě verze deníku; při shodě vyhrává ta z telefonu
 export function sluc(server, mistni) {
@@ -238,6 +238,8 @@ export function sluc(server, mistni) {
     treninky: spoj(server.treninky || [], mistni.treninky || [], 'id'),
     dny: spoj(server.dny || [], mistni.dny || [], 'datum'),
     cile: spoj(server.cile || [], mistni.cile || [], 'od'),
+    // seznam se neslučuje, jinak by se smazaná položka vracela
+    ...((mistni.navyky || server.navyky) && { navyky: mistni.navyky || server.navyky }),
   };
 }
 
@@ -252,7 +254,7 @@ export async function zalohuj(tady, volej) {
       // zařízení, které se ještě nikdy nezálohovalo, nesmí přepsat zálohu prázdnem
       if (!stav.cas) stav.zmena = !prazdna(tady.data);
       // starší verze appky nahrává zálohu bez tréninků: ty z telefonu se nesmí ztratit
-      const chybi = ['treninky', 'dny', 'cile'].filter((k) => !r.data[k] && tady.data[k]?.length);
+      const chybi = ['treninky', 'dny', 'cile', 'navyky'].filter((k) => !r.data[k] && tady.data[k]?.length);
       const zeServeru = { ...r.data, ...Object.fromEntries(chybi.map((k) => [k, tady.data[k]])) };
       const neodeslane = stav.zmena;
       if (chybi.length) stav.zmena = true;
@@ -265,8 +267,8 @@ export async function zalohuj(tady, volej) {
     }
     const verze = stav.verze;
     // vadný zápis neposíláme: po stažení by celá záloha neprošla kontrolou
-    const { profil, zapisy, vahy, treninky = [], dny = [], cile = [] } = tady.data;
-    const w = await volej({ rezim: 'uloz', cas: r.cas, data: { profil, zapisy: zapisy.filter(platnyZapis), vahy: vahy.filter(platnaVaha), treninky: treninky.filter(platnyTrenink), dny: dny.filter(platnyDen), cile: cile.filter(platnyCil) } });
+    const { profil, zapisy, vahy, treninky = [], dny = [], cile = [], navyky } = tady.data;
+    const w = await volej({ rezim: 'uloz', cas: r.cas, data: { profil, zapisy: zapisy.filter(platnyZapis), vahy: vahy.filter(platnaVaha), treninky: treninky.filter(platnyTrenink), dny: dny.filter(platnyDen), cile: cile.filter(platnyCil), ...(navyky && { navyky }) } });
     if (w.zmeneno) continue;
     stav.cas = w.cas; stav.smazat = false; stav.zmena = stav.verze !== verze;
     return;

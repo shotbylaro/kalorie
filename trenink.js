@@ -1,4 +1,6 @@
 // Tréninkový plán a výpočty. Proč zrovna takhle: STUDIE.md.
+import { partie } from './piktogramy.js';
+
 export const START = '2027-01-04';
 
 // [název v posilovně, název doma, série, opakování od, do, krok váhy v kg, dvojice (superset) nebo '']
@@ -40,6 +42,35 @@ export function dalsiTyp(treninky) {
 // první dva týdny (6 tréninků) o sérii míň, ať tě to nesloží; na udržení stačí 2 série (Bickel 2011)
 export const pocetSerii = (cvik, hotovych, cil) => ((hotovych < 6 || cil === 'udrzet') && cvik.serie > 2 ? 2 : cvik.serie);
 
+export const PARTIE = { nohy: 'Nohy a zadek', hrudnik: 'Hrudník', zada: 'Záda', ramena: 'Ramena', ruce: 'Ruce', bricho: 'Břicho' };
+// dnešní cviky podle cíle: kratší trénink má méně cviků, vybrané partie mají sérii navíc a nevypadnou
+export function planNaDnes(typ, cil, hotovych) {
+  const chci = (c) => !!cil?.partie?.includes(partie(c.gym));
+  const pocet = { 30: 4, 45: 5 }[cil?.minut] || PLAN[typ].length;
+  const nechat = new Set([...PLAN[typ]].sort((a, b) => chci(b) - chci(a)).slice(0, pocet));
+  return PLAN[typ].filter((c) => nechat.has(c))
+    .map((c) => ({ ...c, serie: Math.min(4, pocetSerii(c, hotovych, cil?.typ || 'nabrat') + (chci(c) && hotovych >= 6 ? 1 : 0)) }));
+}
+
+// jde cílová váha za dané období zdravým tempem? Vrátí text, nebo '' když není co říct.
+export function tempoKCili(vaha, cilKg, mesicu) {
+  if (!vaha || !cilKg) return '';
+  const rozdil = cilKg - vaha, kg = String(Math.round(Math.abs(rozdil) * 10) / 10).replace('.', ',');
+  if (Math.abs(rozdil) < 0.5) return 'Na cílové váze už jsi.';
+  const tydne = rozdil / vaha * 100 / (mesicu * 4.35);
+  const moc = tydne > 0.5 || tydne < -0.7;
+  return `Do ${String(cilKg).replace('.', ',')} kg zbývá ${rozdil > 0 ? '+' : '−'}${kg} kg.${moc ? ' Za tohle období je to rychlejší než zdravé tempo, dej si delší čas.' : ''}`;
+}
+
+// připomínka do kalendáře v telefonu: každý den v danou hodinu, funguje i se zavřenou appkou
+export function pripominka(cas, navyky, dnes, url) {
+  const [h, m] = cas.split(':');
+  const txt = (t) => String(t).replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, ' ');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//trenink//cs', 'BEGIN:VEVENT', 'UID:ranni-odskrtnuti@trenink', `DTSTAMP:${dnes.replaceAll('-', '')}T000000Z`,
+    `DTSTART:${dnes.replaceAll('-', '')}T${h}${m}00`, 'DURATION:PT5M', 'RRULE:FREQ=DAILY', `SUMMARY:${txt(navyky.length ? 'Ráno: ' + navyky.join(', ') : 'Ráno odškrtni v tréninku')}`, `URL:${url}`,
+    'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY', 'DESCRIPTION:Ranní odškrtnutí', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
 // ---------- cíl na období ----------
 // Záznam {od, mesicu, typ, potvrzeno}. Změna přidá další, takže historie zůstává.
 export const CILE = {
@@ -66,12 +97,12 @@ export function otazkaNaCil(cile, dnes) {
 }
 
 // odpověď na otázku nebo ruční změna
-export function nastavCil(cile = [], typ, mesicu, dnes) {
+export function nastavCil(cile = [], typ, mesicu, dnes, detaily = {}) {
   const c = posledniCil(cile);
   const od = dnes < START ? START : dnes;
   // stejný cíl uprostřed období: jen potvrdit
-  if (c && c.typ === typ && c.mesicu === mesicu && dnes < konecObdobi(c)) return cile.map((x) => (x === c ? { ...x, potvrzeno: od } : x));
-  return [...cile.filter((x) => x.od !== od), { od, mesicu, typ, potvrzeno: od }];
+  if (c && c.typ === typ && c.mesicu === mesicu && dnes < konecObdobi(c)) return cile.map((x) => (x === c ? { ...x, ...detaily, potvrzeno: od } : x));
+  return [...cile.filter((x) => x.od !== od), { ...detaily, od, mesicu, typ, potvrzeno: od }];
 }
 
 // první týden po změně cíle jen poloviční posun kalorií
