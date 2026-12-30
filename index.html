@@ -139,6 +139,13 @@
   .figurka .stin { opacity:.25; }
   .detaily input, .detaily textarea { width:100%; margin-top:4px; }
   .detaily h3 { margin:14px 0 0; font-size:14px; }
+  .seznam summary { color:#fff; margin:4px; }
+  #start .cipy button { flex:1; padding:6px 4px; white-space:nowrap; }
+  #prubeh { text-align:center; }
+  #prubeh .figurka { width:220px; height:220px; }
+  #prubeh .velke { margin:8px 0; }
+  #prubeh .btn.citron { min-height:72px; font-size:20px; }
+  #prubeh input { width:110px; text-align:center; }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
@@ -147,9 +154,11 @@
 <main id="trenink">
   <div class="hlava"><h1>Trénink</h1></div>
   <p class="pata" id="tydenPopis"></p>
-  <section class="karta" id="otazkaCil" hidden></section>
+  <section class="karta" id="start"></section>
   <section class="karta" id="rano"></section>
-  <section class="uct" id="dnesniTrenink"></section>
+  <section class="karta" id="otazkaCil" hidden></section>
+  <details class="seznam"><summary>Celý plán a ruční zápis</summary><section class="uct" id="dnesniTrenink"></section></details>
+  <dialog id="prubeh" aria-label="Trénink krok po kroku"></dialog>
   <section class="karta">
     <h2>Trenér</h2>
     <form id="trenerForm">
@@ -330,7 +339,7 @@
 import { POTRAVINY } from './potraviny.js';
 import { ZDROJE, cil, eanPlatny, najdi, polozka, rozeber, mesic, poradi, priznaky, platnaData, skaluj, soucet, zalohuj, znamka } from './logika.js';
 import { HODNOTY } from './supabase/zdroje.js';
-import { PLAN, TYPY, START, CILE, typCile, posledniCil, konecObdobi, otazkaNaCil, nastavCil, jeNabeh, PARTIE, planNaDnes, tempoKCili, pripominka, cisloTydne, dalsiTyp, dnyTydne, doporuceni, minule, pocetSerii, pokrokCviku, trendVahy } from './trenink.js';
+import { PLAN, TYPY, START, CILE, typCile, posledniCil, konecObdobi, otazkaNaCil, nastavCil, jeNabeh, PARTIE, MISTA, pauza, minutCviku, krok, planNaDnes, tempoKCili, pripominka, cisloTydne, dalsiTyp, dnyTydne, doporuceni, minule, pocetSerii, pokrokCviku, trendVahy } from './trenink.js';
 import { piktogram } from './piktogramy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -646,7 +655,7 @@ function kresliTrenink() {
   u.replaceChildren();
 
   const volbaMista = el('div', 'zalozky');
-  for (const [id, n] of [['gym', 'V posilovně'], ['doma', 'Doma']]) {
+  for (const [id, n] of Object.entries(MISTA)) {
     const b = tl(n, null, () => { localStorage.setItem(MISTO, id); if (tr) { tr.misto = id; tr.cviky = []; delete tr.plan; uloz(); } kresliTrenink(); });
     b.setAttribute('aria-selected', id === misto); b.disabled = !!tr && tr.cviky.some((c) => c.s.some((s) => s.ok)) && id !== misto;
     volbaMista.append(b);
@@ -670,7 +679,7 @@ function kresliTrenink() {
     if (!t) { t = { id: `${Date.now()}`, datum: dnes, typ, misto, hotovo: false, cviky: [] }; data.treninky.push(t); }
     return t;
   };
-  const plan = tr?.plan || planNaDnes(typ, posledniCil(data.cile), hotovych);
+  const plan = tr?.plan || planNaDnes(typ, posledniCil(data.cile), hotovych, misto, tr?.minut);
   if (tr?.plan) u.append(el('p', 'mal', 'Dnešní cviky upravil trenér.'));
   for (const cvik of plan) {
     const nazev = cvik[misto], pocet = Math.max(cvik.serie, ulozene0(tr, nazev));
@@ -728,6 +737,7 @@ function kresliTrenink() {
     Object.assign(tr, { hotovo: true, typ: '-', cviky: [] }); uloz(); kresliTrenink();
   }));
   kresliOtazku();
+  kresliStart();
   kresliRano();
   kresliTyden();
 }
@@ -765,8 +775,89 @@ function kresliTyden() {
   }
 }
 
+// ---------- vedený trénink ----------
+let minutDnes = 60, odpocet = null;
+function kresliStart() {
+  const box = $('start'), tr = otevreny(), rozdelany = tr?.cviky.some((c) => c.s.some((s) => s.ok));
+  box.replaceChildren(el('h2', null, rozdelany ? 'Máš rozdělaný trénink' : 'Jdeš cvičit?'));
+  if (!rozdelany) {
+    const volby = (nadpis, polozky, vybrano, fn) => {
+      const radek = el('div', 'cipy');
+      for (const [id, n] of polozky) {
+        const b = tl(n, null, () => { fn(id); kresliTrenink(); });
+        b.setAttribute('aria-pressed', id === vybrano); radek.append(b);
+      }
+      box.append(el('p', 'mal', nadpis), radek);
+    };
+    const misto = localStorage.getItem(MISTO) || 'gym';
+    volby('Kde cvičíš?', Object.entries(MISTA), misto, (x) => { localStorage.setItem(MISTO, x); if (tr) { tr.misto = x; delete tr.plan; uloz(); } });
+    volby('Kolik máš času?', [[60, '60 minut'], [90, '90 minut'], [120, '120 minut']], minutDnes, (x) => { minutDnes = x; if (tr) { delete tr.plan; uloz(); } });
+  }
+  box.append(tl(rozdelany ? 'Pokračovat' : 'Start', 'btn citron', () => {
+    if (!rozdelany) {
+      const misto = localStorage.getItem(MISTO) || 'gym', typ = vybrany || dalsiTyp(data.treninky);
+      let t = otevreny();
+      if (!t) { t = { id: `${Date.now()}`, datum: den(), typ, misto, hotovo: false, cviky: [] }; data.treninky.push(t); }
+      // plán od trenéra se Startem nepřepisuje
+      t.misto = misto; t.minut = minutDnes; t.datum = den(); t.plan ||= planNaDnes(t.typ, posledniCil(data.cile), odcvicene().length, misto, minutDnes);
+      uloz();
+    }
+    otevreny().plan ||= planNaDnes(otevreny().typ, posledniCil(data.cile), odcvicene().length, otevreny().misto, otevreny().minut);
+    navigator.wakeLock?.request('screen').catch(() => {});
+    $('prubeh').showModal();
+    kresliKrok(rozdelany ? null : 'rozcvicka');
+  }));
+}
+
+function zavriPrubeh() { clearInterval(odpocet); $('prubeh').close(); kresliTrenink(); window.scrollTo(0, 0); }
+$('prubeh').oncancel = () => { clearInterval(odpocet); setTimeout(kresliTrenink); };
+
+// jeden krok na obrazovce: rozcvička, série, pauza, konec
+function kresliKrok(faze, zbyva) {
+  clearInterval(odpocet);
+  const box = $('prubeh'), t = otevreny(), k = t && krok(t.plan, t.cviky, t.misto);
+  const zavrit = tl('Přerušit', 'maly', zavriPrubeh);
+  const nadpis = (x) => el('h2', null, x), tlacitko = (x, fn) => tl(x, 'btn citron', fn);
+  if (!t) return zavriPrubeh();
+  if (faze === 'rozcvicka') {
+    const celkem = t.plan.reduce((s, c) => s + minutCviku(c), 8);
+    box.replaceChildren(zavrit, nadpis('Rozcvička, 8 minut'), el('p', 'veta', 'Klouby v kruzích, pár pomalých dřepů a kliků, první cvik zkus nalehko. Začni zvolna; když se ti bude špatně dýchat nebo tě něco zabolí, přestaň.'),
+      el('p', 'mal', `Dnes ${t.plan.length} cviků, zhruba ${celkem} minut.${odcvicene().length < 6 ? ' Prvních šest tréninků je o sérii míň, proto to vyjde kratší.' : ''}`), tlacitko('Hotovo, jdeme na to', () => kresliKrok()));
+    return;
+  }
+  if (!k) {
+    box.replaceChildren(nadpis('Hotovo, dobrá práce'), el('p', 'veta', t.misto === 'venku' ? 'Na závěr si dej 20 minut rychlé chůze.' : 'Na závěr pár minut vydýchej a protáhni se.'),
+      tlacitko('Uložit trénink', () => { t.hotovo = true; vybrany = null; uloz(); zavriPrubeh(); }));
+    return;
+  }
+  const c = k.cvik, nazev = c[t.misto], obr = el('div');
+  obr.innerHTML = piktogram(nazev, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (faze === 'pauza') {
+    const cas = el('div', 'velke'), konec = Date.now() + zbyva * 1000;
+    const tik = () => { const s = Math.ceil((konec - Date.now()) / 1000); if (s <= 0) return kresliKrok(); cas.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    box.replaceChildren(zavrit, nadpis('Pauza'), cas, el('p', 'veta', `Potom: ${nazev}, série ${k.serie + 1} z ${c.serie}`), obr, tlacitko('Přeskočit pauzu', () => kresliKrok()));
+    tik(); odpocet = setInterval(tik, 500);
+    return;
+  }
+  const rada = doporuceni(c, minule(data.treninky, nazev, t.id));
+  const predchozi = t.cviky.find((x) => x.n === nazev)?.s.filter((s) => s.ok).at(-1);
+  const kg = c.krok > 0 ? el('input') : null;
+  if (kg) { kg.inputMode = 'decimal'; const x = predchozi?.kg ?? rada.kg; kg.value = x == null ? '' : vPole(x); kg.setAttribute('aria-label', 'váha v kg'); }
+  const dalsi = t.plan[k.i + 1];
+  box.replaceChildren(zavrit, el('p', 'mal', `Cvik ${k.i + 1} z ${t.plan.length}, asi ${minutCviku(c)} minut`), nadpis(nazev), obr,
+    el('div', 'velke', `${c.od}–${c.az}`), el('p', 'pod', `opakování, série ${k.serie + 1} z ${c.serie}`), el('p', 'veta', rada.text),
+    ...(kg ? [el('p', 'mal', 'Váha v kg (nemusíš)'), kg] : []),
+    tlacitko('Série hotová', () => {
+      let z = t.cviky.find((x) => x.n === nazev);
+      if (!z) { z = { n: nazev, s: [] }; t.cviky.push(z); }
+      z.s = [...z.s.filter((s) => s.ok), { kg: kg ? cis(kg.value) : null, op: rada.op, ok: true }];
+      uloz(); kresliKrok(krok(t.plan, t.cviky, t.misto) ? 'pauza' : null, pauza(c));
+    }),
+    el('p', 'mal', dalsi ? `Další cvik: ${dalsi[t.misto]}` : 'Tohle je poslední cvik.'));
+}
+
 // ---------- ranní odškrtávání ----------
-const navyky = () => data.navyky || ['Kreatin'];
+const navyky = () => data.navyky || ['Kreatin 3–5 g'];
 function kresliRano() {
   const box = $('rano'), dnes = den(), dnesni = data.dny.find((x) => x.datum === dnes) || { datum: dnes };
   const hotove = dnesni.splneno || [];
@@ -781,6 +872,7 @@ function kresliRano() {
     b.setAttribute('aria-pressed', hotove.includes(n)); cipy.append(b);
   }
   box.append(cipy);
+  if (navyky().some((n) => /kreatin/i.test(n))) box.append(el('p', 'mal', 'Kreatin stačí jednou denně 3 až 5 g, na hodině skoro nezáleží (stanovisko ISSN 2017).'));
   const upravy = el('details');
   upravy.append(el('summary', null, 'Upravit seznam a připomínku'));
   for (const n of navyky()) upravy.append(tl(`Odebrat: ${n}`, 'maly', () => { data.navyky = navyky().filter((x) => x !== n); uloz(); kresliRano(); }));
@@ -804,8 +896,8 @@ function kresliRano() {
 function kontextTrenera() {
   const tr = otevreny(), typ = tr?.typ || vybrany || dalsiTyp(data.treninky || []), misto = tr?.misto || localStorage.getItem(MISTO) || 'gym';
   return {
-    cil: CILE[typCile(data.cile)].nazev, misto: misto === 'gym' ? 'posilovna' : 'doma', trenink: typ,
-    dnes: (tr?.plan || planNaDnes(typ, posledniCil(data.cile), odcvicene().length)).map((c) => `${c[misto]} ${c.serie}×${c.od}-${c.az}`),
+    cil: CILE[typCile(data.cile)].nazev, misto: MISTA[misto], trenink: typ,
+    dnes: (tr?.plan || planNaDnes(typ, posledniCil(data.cile), odcvicene().length, misto)).map((c) => `${c[misto]} ${c.serie}×${c.od}-${c.az}`),
     posledni: odcvicene().slice(-6).map((t) => ({ datum: t.datum, cviky: t.cviky.map((c) => `${c.n}: ${c.s.filter((s) => s.ok).map((s) => `${s.kg || 0}kg×${s.op}`).join(', ')}`.slice(0, 120)).slice(0, 8) })),
     vahaKg: posledniVaha() ?? null,
     podrobnosti: (({ kg, dni, minut, partie, vybaveni, pozn } = {}) => ({ cilovaVahaKg: kg, treninkuTydne: dni, minutNaTrenink: minut, partie: partie?.map((x) => PARTIE[x]), vybaveniDoma: vybaveni, poznamka: pozn }))(posledniCil(data.cile)),
@@ -816,7 +908,7 @@ function pouzijCviky(cviky) {
   const dnes = den(), misto = otevreny()?.misto || localStorage.getItem(MISTO) || 'gym';
   let t = otevreny();
   if (!t) { t = { id: `${Date.now()}`, datum: dnes, typ: vybrany || dalsiTyp(data.treninky), misto, hotovo: false, cviky: [] }; data.treninky.push(t); }
-  t.plan = cviky.map((c) => ({ gym: c.nazev, doma: c.nazev, serie: c.serie, od: c.od, az: c.az, krok: 2.5, par: '' }));
+  t.plan = cviky.map((c) => ({ gym: c.nazev, doma: c.nazev, venku: c.nazev, serie: c.serie, od: c.od, az: c.az, krok: 2.5, par: '' }));
   uloz(); kresliTrenink(); window.scrollTo(0, 0);
 }
 $('trenerForm').onsubmit = async (e) => {

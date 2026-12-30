@@ -7,31 +7,39 @@ export const START = '2027-01-04';
 const c = (gym, doma, serie, od, az, krok, par = '') => ({ gym, doma, serie, od, az, krok, par });
 export const PLAN = {
   A: [
-    c('Dřep s velkou činkou', 'Bulharský dřep s batohem (na každou nohu)', 3, 6, 10, 5),
+    c('Dřep s velkou činkou', 'Bulharský dřep s jednoručkami (na každou nohu)', 3, 6, 10, 5),
     c('Bench press', 'Kliky', 3, 6, 10, 2.5),
-    c('Stahování horní kladky', 'Přítahy batohu v předklonu', 3, 8, 12, 2.5),
-    c('Rumunský mrtvý tah', 'Rumunský tah na jedné noze s batohem', 2, 8, 12, 5),
-    c('Upažování s jednoručkami', 'Upažování s PET lahvemi', 3, 12, 20, 1, 'a'),
-    c('Bicepsový zdvih s jednoručkami', 'Bicepsový zdvih s batohem', 2, 10, 15, 1, 'a'),
+    c('Stahování horní kladky', 'Přítahy jednoruček v předklonu', 3, 8, 12, 2.5),
+    c('Rumunský mrtvý tah', 'Rumunský tah s jednoručkami', 2, 8, 12, 5),
+    c('Upažování s jednoručkami', 'Tlak jednoruček nad hlavu', 3, 12, 20, 1, 'a'),
+    c('Bicepsový zdvih s jednoručkami', 'Bicepsový zdvih s jednoručkami doma', 2, 10, 15, 1, 'a'),
   ],
   B: [
-    c('Leg press', 'Výpady vzad s batohem (na každou nohu)', 3, 8, 12, 5),
+    c('Leg press', 'Výpady vzad s jednoručkami (na každou nohu)', 3, 8, 12, 5),
     c('Tlaky nad hlavu s jednoručkami', 'Kliky ve střeše (pike)', 3, 6, 10, 2),
-    c('Veslování s oporou hrudníku', 'Přítah batohu jednou rukou', 3, 8, 12, 2.5),
+    c('Veslování s oporou hrudníku', 'Přítah jednoručky jednou rukou', 3, 8, 12, 2.5),
     c('Tlaky na šikmé lavici', 'Kliky s nohama na židli', 3, 8, 12, 2),
     c('Triceps na kladce', 'Úzké kliky', 2, 10, 15, 2.5, 'b'),
-    c('Výpony na lýtka', 'Výpony na jedné noze na schodu', 3, 10, 15, 5, 'b'),
+    c('Výpony na lýtka', 'Výpony na jedné noze s jednoručkou', 3, 10, 15, 5, 'b'),
   ],
   C: [
     c('Hip thrust', 'Zvedání pánve na jedné noze', 3, 8, 12, 5),
-    c('Shyby (nebo s dopomocí)', 'Shyby na hrazdě (bez hrazdy přítahy batohu)', 3, 5, 10, 2.5),
+    c('Shyby (nebo s dopomocí)', 'Pomalé přítahy jednoruček v předklonu (3 s dolů)', 3, 5, 10, 2.5),
     c('Kliky na bradlech nebo tlak na stroji', 'Pomalé kliky (3 s dolů)', 3, 8, 12, 2.5),
-    c('Bulharský dřep s jednoručkami', 'Dřep s výskokem', 3, 8, 12, 2),
-    c('Zadní ramena (opačný peck deck)', 'Rozpažování v předklonu s lahvemi', 3, 12, 20, 2.5, 'c'),
+    c('Bulharský dřep s jednoručkami', 'Dřep s jednoručkami', 3, 8, 12, 2),
+    c('Zadní ramena (opačný peck deck)', 'Rozpažování v předklonu s jednoručkami', 3, 12, 20, 2.5, 'c'),
     c('Zvedání nohou ve visu', 'Zvedání nohou vleže', 3, 8, 15, 0, 'c'),
   ],
 };
 export const TYPY = Object.keys(PLAN);
+
+// venku bez vybavení; běh schválně není
+const v = (n, serie, od, az) => ({ gym: n, doma: n, venku: n, serie, od, az, krok: 0, par: '' });
+const VENKU = [v('Dřepy', 3, 12, 20), v('Kliky o lavičku nebo na zemi', 3, 8, 15), v('Výpady vzad (na každou nohu)', 3, 10, 15), v('Zvedání pánve vleže', 3, 12, 20),
+  v('Kliky ve střeše (pike)', 3, 6, 12), v('Zvedání nohou vleže', 3, 8, 15), v('Plank (počítej sekundy)', 3, 30, 60), v('Výpony na lýtka na schodu', 3, 12, 20)];
+export const MISTA = { gym: 'V posilovně', venku: 'Venku', doma: 'Doma' };
+export const pauza = (c) => (c.od <= 8 ? 150 : 90);
+export const minutCviku = (c) => Math.round(c.serie * (45 + pauza(c)) / 60);
 
 // další trénink v pořadí se řídí jen posledním dokončeným, ne dnem v týdnu
 export function dalsiTyp(treninky) {
@@ -44,12 +52,24 @@ export const pocetSerii = (cvik, hotovych, cil) => ((hotovych < 6 || cil === 'ud
 
 export const PARTIE = { nohy: 'Nohy a zadek', hrudnik: 'Hrudník', zada: 'Záda', ramena: 'Ramena', ruce: 'Ruce', bricho: 'Břicho' };
 // dnešní cviky podle cíle: kratší trénink má méně cviků, vybrané partie mají sérii navíc a nevypadnou
-export function planNaDnes(typ, cil, hotovych) {
+export function planNaDnes(typ, cil, hotovych, misto = 'gym', minut = cil?.minut || 60) {
   const chci = (c) => !!cil?.partie?.includes(partie(c.gym));
-  const pocet = { 30: 4, 45: 5 }[cil?.minut] || PLAN[typ].length;
-  const nechat = new Set([...PLAN[typ]].sort((a, b) => chci(b) - chci(a)).slice(0, pocet));
-  return PLAN[typ].filter((c) => nechat.has(c))
-    .map((c) => ({ ...c, serie: Math.min(4, pocetSerii(c, hotovych, cil?.typ || 'nabrat') + (chci(c) && hotovych >= 6 ? 1 : 0)) }));
+  const dalsi = PLAN[TYPY[(TYPY.indexOf(typ) + 1) % TYPY.length]];
+  const vse = misto === 'venku' ? VENKU : [...PLAN[typ], ...dalsi.slice(minut >= 120 ? -3 : -2)];
+  const zaklad = misto === 'venku' ? 6 : PLAN[typ].length;
+  const pocet = { 30: 4, 45: 5, 90: zaklad + 2, 120: zaklad + 3 }[minut] || zaklad;
+  const nechat = new Set([...vse].sort((a, b) => chci(b) - chci(a)).slice(0, pocet));
+  const navic = (c) => (hotovych >= 6 ? (chci(c) ? 1 : 0) + (minut >= 120 ? 1 : 0) : 0);
+  return vse.filter((c) => nechat.has(c)).map((c) => ({ ...c, serie: Math.min(4, pocetSerii(c, hotovych, cil?.typ || 'nabrat') + navic(c)) }));
+}
+
+// první cvik, kterému ještě chybí série; null = hotovo
+export function krok(plan, cviky, misto) {
+  for (const [i, c] of plan.entries()) {
+    const hotovo = cviky.find((x) => x.n === c[misto])?.s.filter((s) => s.ok).length || 0;
+    if (hotovo < c.serie) return { i, cvik: c, serie: hotovo };
+  }
+  return null;
 }
 
 // jde cílová váha za dané období zdravým tempem? Vrátí text, nebo '' když není co říct.
