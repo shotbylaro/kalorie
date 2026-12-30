@@ -25,6 +25,29 @@ const DRUHY = [
 ];
 export const druh = (nazev) => DRUHY.find(([, r]) => r.test(nazev))?.[0] || '';
 
+const TIPY = {
+  drep: 'Celé chodidlo na zemi, kolena jdou za špičkami, hrudník nahoru.',
+  vypad: 'Trup zpříma, přední koleno nad chodidlem, zadní koleno k zemi.',
+  legpress: 'Záda i zadek opřené, kolena nahoře nepropínej natvrdo.',
+  rdl: 'Rovná záda, zadek dozadu, činky po nohách. Táhni za zadní stranu stehen.',
+  hip: 'Lopatky opřené, nahoře zatni zadek, neprohýbej bedra.',
+  lytka: 'Úplně dolů, nahoře vteřinu podrž.',
+  bench: 'Lopatky k sobě, chodidla na zemi, spouštěj pomalu k hrudníku.',
+  klik: 'Tělo v jedné rovině, lokty šikmo dozadu, hrudník skoro k zemi.',
+  dipy: 'Ramena dolů od uší, dolů jen kam to nebolí.',
+  tlakHlava: 'Zpevni břicho a zadek, tlač rovně nahoru, neprohýbej se.',
+  shyb: 'Začni z natažených rukou, lokty táhni k bokům.',
+  stahovani: 'Stahuj k horní části hrudníku, nehoupej se.',
+  pritah: 'Rovná záda, lokty k bokům, nahoře stáhni lopatky.',
+  upazovani: 'Lehká váha, lokty mírně pokrčené, nahoru jen do výšky ramen.',
+  zadni: 'Předkloň se, ruce do stran, hýbou se ramena, ne záda.',
+  biceps: 'Lokty u těla, nehoupej trupem.',
+  triceps: 'Lokty drž na místě, propni až dolů.',
+  visZved: 'Nezhoupnout se, podsaď pánev a zvedej pomalu.',
+  nohyZved: 'Bedra tlač do země, nohy spouštěj pomalu.',
+  plank: 'Zadek ani nahoru, ani dolů, dýchej dál.',
+};
+export const tip = (nazev) => TIPY[druh(nazev)] || '';
 const PARTIE_DRUHU = { drep: 'nohy', vypad: 'nohy', legpress: 'nohy', lytka: 'nohy', rdl: 'nohy', hip: 'nohy', bench: 'hrudnik', klik: 'hrudnik', dipy: 'hrudnik', pritah: 'zada', shyb: 'zada', stahovani: 'zada', tlakHlava: 'ramena', upazovani: 'ramena', zadni: 'ramena', biceps: 'ruce', triceps: 'ruce', visZved: 'bricho', nohyZved: 'bricho', plank: 'bricho' };
 export const partie = (nazev) => PARTIE_DRUHU[druh(nazev)] || '';
 

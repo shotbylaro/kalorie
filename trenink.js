@@ -63,6 +63,15 @@ export function planNaDnes(typ, cil, hotovych, misto = 'gym', minut = cil?.minut
   return vse.filter((c) => nechat.has(c)).map((c) => ({ ...c, serie: Math.min(4, pocetSerii(c, hotovych, cil?.typ || 'nabrat') + navic(c)) }));
 }
 
+// kolik dní po sobě těsně před dneškem se cvičilo
+export function vRade(treninky, dnes) {
+  const dny = new Set(treninky.filter((t) => t.hotovo && t.cviky.length).map((t) => t.datum));
+  let n = 0;
+  while (dny.has(posunDne(dnes, -n - 1))) n++;
+  return n;
+}
+export const zbyvaMinut = (plan, cviky, misto) => Math.round(plan.reduce((s, c) => s + Math.max(0, c.serie - (cviky.find((x) => x.n === c[misto])?.s.filter((y) => y.ok).length || 0)) * (45 + pauza(c)), 0) / 60);
+
 // první cvik, kterému ještě chybí série; null = hotovo
 export function krok(plan, cviky, misto) {
   for (const [i, c] of plan.entries()) {
