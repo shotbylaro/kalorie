@@ -47,21 +47,27 @@ export function klidovyVydej({ pohlavi, vek, vyska }, vaha) {
 }
 
 // Orientační denní cíl, nebo null, když v profilu něco chybí.
-export function cil(profil, vaha) {
+const BILKOVINY = { pribrat: [1.6, 2.2], hubnout: [1.8, 2.4], drzet: [1.4, 2.0] };
+
+// `nabeh`: první týden po změně cíle se kalorie posunou jen napůl
+export function cil(profil, vaha, nabeh) {
   const { pohlavi, vek, vyska, aktivita, smer } = profil || {};
   if (!['m', 'z'].includes(pohlavi) || !(vek >= 10 && vek <= 120) || !(vyska >= 100 && vyska <= 230) || !(vaha >= 25 && vaha <= 300) || !(aktivita >= 1.4 && aktivita <= 2)) return null;
   const bmr = klidovyVydej(profil, vaha);
   const vydej = bmr * aktivita;
   const bmi = vaha / (vyska / 100) ** 2;
   const smiHubnout = vek >= 18 && bmi >= 18.5;
-  const posun = smer === 'hubnout' && smiHubnout ? -300 : smer === 'pribrat' ? 300 : 0;
+  const posun = (smer === 'hubnout' && smiHubnout ? -300 : smer === 'pribrat' ? 300 : 0) / (nabeh ? 2 : 1);
   const kcal = Math.round(Math.max(vydej + posun, bmr) / 10) * 10;
   const poznamky = [];
   if (smer === 'hubnout' && !smiHubnout) poznamky.push('Do 18 let a při BMI pod 18,5 appka hubnutí nenastavuje. Poraď se s lékařem.');
   if (vek < 18) poznamky.push('V dospívání je výpočet jen velmi hrubý, tělo ještě roste.');
   return {
     kcal, bmr: Math.round(bmr), vydej: Math.round(vydej), bmi: vek >= 18 ? Math.round(bmi * 10) / 10 : null,
-    bilkovinyOd: Math.round(kcal * 0.10 / 4), bilkovinyDo: Math.round(kcal * 0.15 / 4),
+    // dospělí, kteří cvičí: rozmezí v g/kg podle cíle (zdroje v STUDIE.md), jinak obecné doporučení
+    bilkovinyOd: vek >= 18 ? Math.round(vaha * BILKOVINY[smer || 'drzet'][0]) : Math.round(kcal * 0.10 / 4),
+    bilkovinyDo: vek >= 18 ? Math.round(vaha * BILKOVINY[smer || 'drzet'][1]) : Math.round(kcal * 0.15 / 4),
+    proSvaly: vek >= 18,
     tuky: Math.round(kcal * 0.30 / 9), nasycene: Math.round(kcal * 0.10 / 9), sacharidy: null,
     cukry: Math.round(kcal * 0.10 / 4), sul: 5, vlaknina: 25, poznamky,
   };
@@ -187,7 +193,7 @@ export function mesic(zapisy, vahy, c, rm, dnes) {
       const cukr = dnyZapisu.filter((d) => d.cukry > c.cukry).length;
       if (cukr) vety.push(`Cukry celkem přes ${c.cukry} g: ${dny(cukr)}. Limit WHO platí jen pro přidané cukry, ovoce a mléko se do něj nepočítá.`);
       if (!chybi.includes('vlaknina') && prum.vlaknina < c.vlaknina) vety.push(`Vlákniny je málo: průměr ${cz(prum.vlaknina)} g, WHO radí aspoň ${c.vlaknina} g.`);
-      if (!chybi.includes('bilkoviny') && prum.bilkoviny < c.bilkovinyOd) vety.push(`Bílkovin je méně, než WHO uvádí jako obvykle dostatečné (${c.bilkovinyOd} g).`);
+      if (!chybi.includes('bilkoviny') && prum.bilkoviny < c.bilkovinyOd) vety.push(c.proSvaly ? `Na cvičení máš málo bílkovin, cíl je aspoň ${c.bilkovinyOd} g denně.` : `Bílkovin je méně, než WHO uvádí jako obvykle dostatečné (${c.bilkovinyOd} g).`);
     }
     const ecka = dnyZapisu.filter((d) => d.stitky.some((id) => ECKA.some((e) => e.id === id))).length;
     if (ecka) vety.push(`Éčka s upozorněním: ${dny(ecka)}. Vidím je jen u balených potravin z Open Food Facts.`);
@@ -207,13 +213,19 @@ export function mesic(zapisy, vahy, c, rm, dnes) {
 }
 
 // ---------- záloha na serveru ----------
-export const prazdna = (d) => !d.zapisy.length && !d.vahy.length && !Object.keys(d.profil || {}).length;
+export const prazdna = (d) => !d.zapisy.length && !d.vahy.length && !d.treninky?.length && !d.dny?.length && !d.cile?.length && !Object.keys(d.profil || {}).length;
 
 const DATUM = /^\d{4}-\d\d-\d\d$/;
 const platnyZapis = (z) => z && typeof z.nazev === 'string' && DATUM.test(z.datum) && typeof z.hodnoty?.kcal === 'number' && z.mnozstvi > 0
   && (z.zaklad === 1 || z.zaklad === 100) && z.zdroj && !/^\s*javascript:/i.test(z.zdroj.url || '');
 const platnaVaha = (v) => DATUM.test(v.datum) && v.kg > 0;
-export const platnaData = (d) => Array.isArray(d?.zapisy) && d.zapisy.every(platnyZapis) && Array.isArray(d.vahy) && d.vahy.every(platnaVaha);
+const platnyTrenink = (t) => t && typeof t.id === 'string' && DATUM.test(t.datum) && typeof t.typ === 'string' && Array.isArray(t.cviky) && t.cviky.every((c) => typeof c?.n === 'string' && Array.isArray(c.s));
+const platnyDen = (x) => x && DATUM.test(x.datum);
+const platnyCil = (x) => x && DATUM.test(x.od) && DATUM.test(x.potvrzeno) && [1, 2].includes(x.mesicu) && ['nabrat', 'zhubnout', 'udrzet'].includes(x.typ);
+// treninky a dny ve starších zálohách nejsou
+const volitelne = (a, ok) => a === undefined || (Array.isArray(a) && a.every(ok));
+export const platnaData = (d) => Array.isArray(d?.zapisy) && d.zapisy.every(platnyZapis) && Array.isArray(d.vahy) && d.vahy.every(platnaVaha)
+  && volitelne(d.treninky, platnyTrenink) && volitelne(d.dny, platnyDen) && volitelne(d.cile, platnyCil);
 
 // spojí dvě verze deníku; při shodě vyhrává ta z telefonu
 export function sluc(server, mistni) {
@@ -223,6 +235,9 @@ export function sluc(server, mistni) {
     profil: { ...server.profil, ...vyplnene },
     zapisy: spoj(server.zapisy, mistni.zapisy, 'id'),
     vahy: spoj(server.vahy, mistni.vahy, 'datum').sort((a, b) => a.datum.localeCompare(b.datum)),
+    treninky: spoj(server.treninky || [], mistni.treninky || [], 'id'),
+    dny: spoj(server.dny || [], mistni.dny || [], 'datum'),
+    cile: spoj(server.cile || [], mistni.cile || [], 'od'),
   };
 }
 
@@ -236,7 +251,12 @@ export async function zalohuj(tady, volej) {
     if (r.data && !stav.smazat && r.cas !== stav.cas) {
       // zařízení, které se ještě nikdy nezálohovalo, nesmí přepsat zálohu prázdnem
       if (!stav.cas) stav.zmena = !prazdna(tady.data);
-      tady.data = !stav.cas || stav.zmena ? sluc(r.data, tady.data) : r.data;
+      // starší verze appky nahrává zálohu bez tréninků: ty z telefonu se nesmí ztratit
+      const chybi = ['treninky', 'dny', 'cile'].filter((k) => !r.data[k] && tady.data[k]?.length);
+      const zeServeru = { ...r.data, ...Object.fromEntries(chybi.map((k) => [k, tady.data[k]])) };
+      const neodeslane = stav.zmena;
+      if (chybi.length) stav.zmena = true;
+      tady.data = !stav.cas || neodeslane ? sluc(r.data, tady.data) : zeServeru;
     }
     const prazdny = prazdna(tady.data);
     if (!(stav.smazat || (!r.data && !prazdny) || (stav.zmena && (!prazdny || r.cas === stav.cas)))) {
@@ -245,8 +265,8 @@ export async function zalohuj(tady, volej) {
     }
     const verze = stav.verze;
     // vadný zápis neposíláme: po stažení by celá záloha neprošla kontrolou
-    const { profil, zapisy, vahy } = tady.data;
-    const w = await volej({ rezim: 'uloz', cas: r.cas, data: { profil, zapisy: zapisy.filter(platnyZapis), vahy: vahy.filter(platnaVaha) } });
+    const { profil, zapisy, vahy, treninky = [], dny = [], cile = [] } = tady.data;
+    const w = await volej({ rezim: 'uloz', cas: r.cas, data: { profil, zapisy: zapisy.filter(platnyZapis), vahy: vahy.filter(platnaVaha), treninky: treninky.filter(platnyTrenink), dny: dny.filter(platnyDen), cile: cile.filter(platnyCil) } });
     if (w.zmeneno) continue;
     stav.cas = w.cas; stav.smazat = false; stav.zmena = stav.verze !== verze;
     return;

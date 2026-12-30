@@ -135,3 +135,12 @@ export function zTip(text) {
     .filter((t) => t && typeof t.nazev === 'string')
     .map((t) => ({ nazev: t.nazev.slice(0, 80), postup: String(t.postup ?? '').slice(0, 300), kcal: cislo(t.kcal), bilkoviny: cislo(t.bilkoviny), cena: cislo(t.cena) }));
 }
+
+// odpověď trenéra: text a případně nový seznam cviků na dnešek, čísla v rozumných mezích
+export function zTrener(text) {
+  const j = JSON.parse(text);
+  const cislo = (x, min, max, jinak) => (Number.isFinite(x) ? Math.min(max, Math.max(min, Math.round(x))) : jinak);
+  const cviky = (Array.isArray(j?.cviky) ? j.cviky : []).filter((c) => typeof c?.nazev === 'string' && c.nazev.trim()).slice(0, 10)
+    .map((c) => { const od = cislo(c.od, 1, 60, 8); return { nazev: c.nazev.trim().slice(0, 60), serie: cislo(c.serie, 1, 6, 3), od, az: cislo(c.az, od, 100, od + 4) }; });
+  return { odpoved: typeof j?.odpoved === 'string' ? j.odpoved.slice(0, 1500) : '', cviky };
+}

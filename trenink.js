@@ -1,0 +1,127 @@
+// Tréninkový plán a výpočty. Proč zrovna takhle: STUDIE.md.
+export const START = '2027-01-04';
+
+// [název v posilovně, název doma, série, opakování od, do, krok váhy v kg, dvojice (superset) nebo '']
+const c = (gym, doma, serie, od, az, krok, par = '') => ({ gym, doma, serie, od, az, krok, par });
+export const PLAN = {
+  A: [
+    c('Dřep s velkou činkou', 'Bulharský dřep s batohem (na každou nohu)', 3, 6, 10, 5),
+    c('Bench press', 'Kliky', 3, 6, 10, 2.5),
+    c('Stahování horní kladky', 'Přítahy batohu v předklonu', 3, 8, 12, 2.5),
+    c('Rumunský mrtvý tah', 'Rumunský tah na jedné noze s batohem', 2, 8, 12, 5),
+    c('Upažování s jednoručkami', 'Upažování s PET lahvemi', 3, 12, 20, 1, 'a'),
+    c('Bicepsový zdvih s jednoručkami', 'Bicepsový zdvih s batohem', 2, 10, 15, 1, 'a'),
+  ],
+  B: [
+    c('Leg press', 'Výpady vzad s batohem (na každou nohu)', 3, 8, 12, 5),
+    c('Tlaky nad hlavu s jednoručkami', 'Kliky ve střeše (pike)', 3, 6, 10, 2),
+    c('Veslování s oporou hrudníku', 'Přítah batohu jednou rukou', 3, 8, 12, 2.5),
+    c('Tlaky na šikmé lavici', 'Kliky s nohama na židli', 3, 8, 12, 2),
+    c('Triceps na kladce', 'Úzké kliky', 2, 10, 15, 2.5, 'b'),
+    c('Výpony na lýtka', 'Výpony na jedné noze na schodu', 3, 10, 15, 5, 'b'),
+  ],
+  C: [
+    c('Hip thrust', 'Zvedání pánve na jedné noze', 3, 8, 12, 5),
+    c('Shyby (nebo s dopomocí)', 'Shyby na hrazdě (bez hrazdy přítahy batohu)', 3, 5, 10, 2.5),
+    c('Kliky na bradlech nebo tlak na stroji', 'Pomalé kliky (3 s dolů)', 3, 8, 12, 2.5),
+    c('Bulharský dřep s jednoručkami', 'Dřep s výskokem', 3, 8, 12, 2),
+    c('Zadní ramena (opačný peck deck)', 'Rozpažování v předklonu s lahvemi', 3, 12, 20, 2.5, 'c'),
+    c('Zvedání nohou ve visu', 'Zvedání nohou vleže', 3, 8, 15, 0, 'c'),
+  ],
+};
+export const TYPY = Object.keys(PLAN);
+
+// další trénink v pořadí se řídí jen posledním dokončeným, ne dnem v týdnu
+export function dalsiTyp(treninky) {
+  const posledni = treninky.filter((t) => t.hotovo && PLAN[t.typ]).sort((a, b) => (a.datum + a.id).localeCompare(b.datum + b.id)).at(-1);
+  return posledni ? TYPY[(TYPY.indexOf(posledni.typ) + 1) % TYPY.length] : TYPY[0];
+}
+
+// první dva týdny (6 tréninků) o sérii míň, ať tě to nesloží; na udržení stačí 2 série (Bickel 2011)
+export const pocetSerii = (cvik, hotovych, cil) => ((hotovych < 6 || cil === 'udrzet') && cvik.serie > 2 ? 2 : cvik.serie);
+
+// ---------- cíl na období ----------
+// Záznam {od, mesicu, typ, potvrzeno}. Změna přidá další, takže historie zůstává.
+export const CILE = {
+  nabrat: { nazev: 'Nabrat svaly', smer: 'pribrat', chuze: 'Procházka aspoň 30 minut', trenink: 'Plné série, přidávej váhu a opakování. Kardio jen lehké.' },
+  zhubnout: { nazev: 'Zhubnout tuk', smer: 'hubnout', chuze: 'Chůze aspoň 45 minut', trenink: 'Stejné těžké váhy, udržet sílu je úspěch. Navíc víc chůze a klidně 2× týdně 20 až 30 minut kola.' },
+  udrzet: { nazev: 'Udržet', smer: 'drzet', chuze: 'Procházka aspoň 30 minut', trenink: 'Stačí 2 série na cvik, váhy drž.' },
+};
+export const posledniCil = (cile) => [...(cile || [])].sort((a, b) => a.od.localeCompare(b.od)).at(-1);
+// bez záznamu platí první cíl z plánu: nabrat svaly
+export const typCile = (cile) => posledniCil(cile)?.typ || 'nabrat';
+
+export function konecObdobi({ od, mesicu }) {
+  const [r, m, d] = od.split('-').map(Number);
+  const posledniDen = new Date(Date.UTC(r, m + mesicu, 0)).getUTCDate();
+  return new Date(Date.UTC(r, m - 1 + mesicu, Math.min(d, posledniDen), 12)).toISOString().slice(0, 10);
+}
+
+// proč se zeptat: 'prvni' | 'konec' období | 'mesic' (nový měsíc) | null
+export function otazkaNaCil(cile, dnes) {
+  const c = posledniCil(cile);
+  if (!c) return 'prvni';
+  if (dnes >= konecObdobi(c)) return 'konec';
+  return dnes.slice(0, 7) > c.potvrzeno.slice(0, 7) ? 'mesic' : null;
+}
+
+// odpověď na otázku nebo ruční změna
+export function nastavCil(cile = [], typ, mesicu, dnes) {
+  const c = posledniCil(cile);
+  const od = dnes < START ? START : dnes;
+  // stejný cíl uprostřed období: jen potvrdit
+  if (c && c.typ === typ && c.mesicu === mesicu && dnes < konecObdobi(c)) return cile.map((x) => (x === c ? { ...x, potvrzeno: od } : x));
+  return [...cile.filter((x) => x.od !== od), { od, mesicu, typ, potvrzeno: od }];
+}
+
+// první týden po změně cíle jen poloviční posun kalorií
+export function jeNabeh(cile, dnes) {
+  const [minuly, c] = [...(cile || [])].sort((a, b) => a.od.localeCompare(b.od)).slice(-2);
+  return !!c && c.typ !== minuly.typ && dnes >= c.od && dnes < posunDne(c.od, 7);
+}
+
+export const minule = (treninky, nazev, krome) => treninky
+  .filter((t) => t.hotovo && t.id !== krome)
+  .sort((a, b) => (b.datum + b.id).localeCompare(a.datum + a.id))
+  .map((t) => ({ datum: t.datum, serie: (t.cviky.find((x) => x.n === nazev)?.s || []).filter((s) => s.ok) }))
+  .find((x) => x.serie.length);
+
+// dvojitá progrese: nejdřív opakování, na horní hranici všech sérií přidat váhu
+export function doporuceni(cvik, mc) {
+  if (!mc) return { kg: null, op: cvik.od, text: `Poprvé: vyber váhu, se kterou dáš ${cvik.od} až ${cvik.az} opakování a 2 ti ještě zbydou.` };
+  const kg = Math.max(0, ...mc.serie.map((s) => s.kg || 0)) || null;
+  const byli = mc.serie.map((s) => s.op).join(', ');
+  const minuleText = `Minule ${kg ? kg + ' kg × ' : ''}${byli}.`;
+  if (mc.serie.length >= cvik.serie - 1 && mc.serie.every((s) => s.op >= cvik.az)) {
+    if (kg && cvik.krok) return { kg: kg + cvik.krok, op: cvik.od, pridat: true, text: `${minuleText} Přidej na ${String(kg + cvik.krok).replace('.', ',')} kg.` };
+    return { kg, op: cvik.az, pridat: true, text: `${minuleText} Ztiž to: pomalejší spouštění, pauza dole nebo závaží.` };
+  }
+  return { kg, op: Math.min(cvik.az, Math.min(...mc.serie.map((s) => s.op)) + 1), text: `${minuleText} Stejná váha, zkus o opakování víc.` };
+}
+
+function posunDne(datum, o) { const d = new Date(datum + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + o); return d.toISOString().slice(0, 10); }
+export const pondeli = (datum) => posunDne(datum, -((new Date(datum + 'T12:00:00Z').getUTCDay() + 6) % 7));
+export const dnyTydne = (datum) => Array.from({ length: 7 }, (_, i) => posunDne(pondeli(datum), i));
+export const cisloTydne = (datum) => (datum < START ? 0 : Math.floor((Date.parse(pondeli(datum)) - Date.parse(START)) / 6048e5) + 1);
+
+// průměr váhy za posledních 7 dní proti 7 dnům předtím
+export function trendVahy(vahy, dnes) {
+  const prumer = (od, az) => { const a = vahy.filter((v) => v.datum >= od && v.datum <= az); return a.length >= 2 ? a.reduce((s, v) => s + v.kg, 0) / a.length : null; };
+  const ted = prumer(posunDne(dnes, -6), dnes), predtim = prumer(posunDne(dnes, -13), posunDne(dnes, -7));
+  if (ted === null || predtim === null) return null;
+  return { ted, procent: (ted - predtim) / predtim * 100 };
+}
+
+// nejlepší série cviku v prvním a posledním tréninku
+export function pokrokCviku(treninky) {
+  const m = new Map();
+  for (const t of [...treninky].filter((x) => x.hotovo).sort((a, b) => (a.datum + a.id).localeCompare(b.datum + b.id))) {
+    for (const cv of t.cviky) {
+      const nej = cv.s.filter((s) => s.ok).sort((a, b) => (b.kg || 0) - (a.kg || 0) || b.op - a.op)[0];
+      if (!nej) continue;
+      const x = m.get(cv.n) || { n: cv.n, prvni: nej, pocet: 0 };
+      x.posledni = nej; x.pocet++; m.set(cv.n, x);
+    }
+  }
+  return [...m.values()];
+}
