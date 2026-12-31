@@ -74,7 +74,7 @@
   #video[hidden] { display:none; }
 
   nav { position:fixed; left:14px; right:14px; bottom:max(8px, calc(env(safe-area-inset-bottom) - 14px)); max-width:492px; margin:0 auto; background:#fff; border-radius:22px; box-shadow:0 2px 14px rgba(20,32,28,.08); display:flex; justify-content:center; gap:4px; padding:6px; z-index:2; }
-  nav button { flex:1; max-width:110px; min-height:48px; border:0; border-radius:14px; background:none; color:var(--seda); font-weight:700; }
+  nav button { flex:1; max-width:110px; min-width:0; padding:0; font-size:14.5px; min-height:48px; border:0; border-radius:14px; background:none; color:var(--seda); font-weight:700; }
   nav button[aria-current="page"] { background:var(--modra); color:#fff; }
   .btn { display:block; width:100%; min-height:50px; margin-top:10px; border:0; border-radius:14px; background:var(--modra); color:#fff; font-weight:800; padding:12px; text-align:center; }
   .btn.druhe { background:#fff; color:var(--ink); border:1.5px solid var(--linka); font-weight:700; }
@@ -196,6 +196,41 @@
   #prubeh .akce button { min-height:44px; font-size:13px; padding:6px 12px; border:0; border-radius:14px; background:#fff; font-weight:700; }
   #prubeh .btn.citron { min-height:62px; font-size:20px; }
   #prubeh input { width:110px; text-align:center; }
+  #bodyos { background:var(--ink); color:#fff; border-radius:24px; padding:18px; margin-bottom:14px; }
+  #bodyos :focus-visible { outline-color:var(--citron); }
+  .n-den { display:flex; align-items:center; gap:12px; }
+  .n-kruh { position:relative; flex:none; width:64px; height:64px; display:grid; place-items:center; font:700 18px/1 var(--kulate); }
+  .n-kruh svg { position:absolute; inset:0; transform:rotate(-90deg); fill:none; stroke-width:6; stroke-linecap:round; }
+  .n-kruh .n-draha { stroke:rgba(255,255,255,.18); } .n-kruh .n-oblouk { stroke:var(--citron); transition:stroke-dasharray .35s; }
+  .n-popis { flex:1; min-width:0; } .n-popis b { display:block; font-size:15px; }
+  .n-popis > span { display:flex; align-items:center; gap:6px; font-size:13px; color:#c4cec7; white-space:nowrap; }
+  .n-dny { display:flex; gap:5px; }
+  .n-dny i { font-style:normal; font-size:12px; color:#c4cec7; width:14px; text-align:center; }
+  .n-dny i.ted { color:#fff; font-weight:700; }
+  .n-dny i span { display:flex; align-items:flex-end; justify-content:center; height:36px; margin-bottom:3px; }
+  .n-dny i u { width:8px; border-radius:4px; background:rgba(255,255,255,.18); } .n-dny i u.ma { background:var(--citron); }
+  .n-voda { display:flex; align-items:center; gap:10px; border-top:1px solid rgba(255,255,255,.15); margin-top:16px; padding-top:16px; }
+  .n-voda > div { flex:1; min-width:0; } .n-voda .n-kolik { font:700 34px/1.1 var(--kulate); letter-spacing:-.02em; white-space:nowrap; }
+  .n-voda button { flex:none; width:52px; height:52px; border-radius:26px; border:1.5px solid rgba(255,255,255,.3); background:none; color:#fff; font-size:26px; line-height:1; }
+  .n-voda button.n-plus { width:88px; border:0; background:#fff; color:var(--ink); font-weight:700; } .n-voda button:disabled { opacity:.35; }
+  .n-hrnky { display:grid; grid-template-columns:repeat(12,1fr); gap:4px; margin-top:14px; }
+  .n-hrnky i { height:12px; border-radius:4px; background:rgba(255,255,255,.18); transition:background .2s; } .n-hrnky i.ano { background:var(--citron); }
+  .n-serie { display:inline-flex; align-items:center; gap:3px; font-weight:700; } .n-serie.nula { color:var(--seda); font-weight:600; } #bodyos .n-serie { color:#fff; } #bodyos .n-serie.nula { color:#c4cec7; }
+  .n-serie svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; }
+  .n-serie.ceka svg { stroke:#f08a00; } .n-serie.dnes svg { fill:#ff9f0a; stroke:#ff9f0a; }
+  #nSeznam { padding:4px 16px; }
+  .n-radek { display:flex; align-items:center; gap:8px; border-top:1px solid var(--linka); } .n-radek:first-child { border-top:0; }
+  .n-radek .n-hlavni { flex:1; min-width:0; min-height:62px; display:flex; align-items:center; gap:12px; border:0; padding:8px 0; background:none; text-align:left; }
+  .n-hlavni > span { min-width:0; } .n-hlavni b { display:block; } .n-hlavni small { display:block; color:var(--seda); font-size:13px; }
+  .n-hlavni svg { flex:none; width:28px; height:28px; fill:none; stroke:#8b968f; stroke-width:1.6; } .n-hlavni[data-hotovo] svg { fill:var(--citron); stroke:var(--ink); stroke-linecap:round; stroke-linejoin:round; }
+  .n-hlavni svg path { visibility:hidden; } .n-hlavni[data-hotovo] svg path { visibility:visible; }
+  .n-radek .n-uprav { flex:none; width:44px; height:44px; border-radius:50%; border:1.5px solid var(--linka); background:#fff; font-size:20px; line-height:1; } .n-radek .n-uprav:disabled { opacity:.35; }
+  .n-radek > .n-serie { flex:none; min-width:36px; justify-content:flex-end; }
+  .n-vahahlava { display:flex; align-items:baseline; justify-content:space-between; gap:10px; } #nVahaTed { font-weight:700; }
+  #nVahaForm .btn { margin:0; } #nGraf svg { display:block; width:100%; height:96px; overflow:visible; }
+  #nGraf .n-popisky { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; font-size:13px; font-weight:700; margin:4px 0 14px; }
+  #nGraf small { display:block; font-weight:400; font-size:12px; color:var(--seda); }
+  @media (max-width:350px) { .n-dny { gap:2px; } .n-voda button.n-plus { width:64px; } .n-voda .n-kolik { font-size:28px; } .n-voda button { width:44px; } .n-den { gap:8px; } .n-kruh { width:52px; height:52px; font-size:15px; } .n-dny i { width:11px; } .n-popis b { font-size:13px; } .n-voda .n-popis > span { font-size:12px; gap:4px; } nav { gap:0; } nav button { font-size:13px; } }
   @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
@@ -243,6 +278,21 @@
 </main>
 
 <dialog id="dotaznik" aria-label="Úvodní dotazník"></dialog>
+
+<main id="navyky" hidden>
+  <div class="hlava"><h1>Návyky</h1></div>
+  <section id="bodyos"></section>
+  <section class="karta" id="nSeznam"></section>
+  <section class="karta" id="nVaha">
+    <div class="n-vahahlava"><h2>Váha</h2><span id="nVahaTed"></span></div>
+    <div id="nGraf"></div>
+    <form id="nVahaForm" class="rada">
+      <input id="nVahaKg" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="kg, stačí 824" aria-label="Dnešní váha v kilogramech">
+      <button class="btn">Zapsat váhu</button>
+    </form>
+    <p class="stav" id="nVahaStav" role="status" aria-live="polite"></p>
+  </section>
+</main>
 
 <main id="pokrok" hidden>
   <div class="hlava"><h1>Pokrok</h1></div>
@@ -344,6 +394,7 @@
 <nav>
   <button data-obr="trenink" aria-current="page">Dnes</button>
   <button data-obr="dnes">Jídlo</button>
+  <button data-obr="navyky">Návyky</button>
   <button data-obr="pokrok">Pokrok</button>
   <button data-obr="profil">Profil</button>
 </nav>
@@ -408,6 +459,7 @@ import { ZDROJE, cil, eanPlatny, najdi, polozka, rozeber, mesic, poradi, priznak
 import { HODNOTY } from './supabase/zdroje.js';
 import { PLAN, TYPY, START, CILE, typCile, posledniCil, konecObdobi, otazkaNaCil, nastavCil, jeNabeh, PARTIE, MISTA, pauza, minutCviku, krok, vRade, zbyvaMinut, planNaDnes, tempoKCili, pripominka, cisloTydne, dalsiTyp, dnyTydne, doporuceni, minule, pocetSerii, pokrokCviku, trendVahy } from './trenink.js';
 import { piktogram, tip } from './piktogramy.js';
+import { HRNKU, SPANEK, hodinSpanku, poslednich7, prehled, vahaZTextu } from './navyky.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -445,7 +497,14 @@ function zapisDoTelefonu() {
   try { localStorage.setItem(KLIC, JSON.stringify(data)); localStorage.setItem(SYNC, JSON.stringify(sync)); }
   catch { alert('Telefon odmítl data uložit (plné úložiště nebo anonymní režim). Poslední změna se po zavření ztratí.'); }
 }
-function uloz() { sync.zmena = true; sync.verze++; zapisDoTelefonu(); naplanuj(); }
+// cíl bílkovin se mění s váhou: zapíše se ke dni, ať se dnešní změnou nepřepočítají staré série
+function zapisCilBilkovin() {
+  const dnes = den(), c = data.zapisy.some((z) => z.datum === dnes) && mujCil();
+  if (c && dnesniDen().cilBilkovin !== c.bilkovinyOd) zmenDnes({ cilBilkovin: c.bilkovinyOd });
+}
+const dnesniDen = () => (data.dny || []).find((x) => x.datum === den()) || { datum: den() };
+const zmenDnes = (zmeny) => { const d = dnesniDen(); data.dny = [...(data.dny || []).filter((x) => x.datum !== d.datum), { ...d, ...zmeny }]; };
+function uloz() { zapisCilBilkovin(); sync.zmena = true; sync.verze++; zapisDoTelefonu(); naplanuj(); }
 
 // ---------- záloha na serveru ----------
 let casovac, bezi = false;
@@ -839,7 +898,7 @@ function kresliTyden() {
   bod(c ? `Bílkoviny ${cz(snedene.bilkoviny)} z ${cz(c.bilkovinyOd)} g` : 'Bílkoviny (vyplň profil)', !!c && snedene.bilkoviny >= c.bilkovinyOd, () => jdi(c ? 'dnes' : 'profil'));
   for (const [k, text] of [['chuze', CILE[typCile(data.cile)].chuze], ['spanek', 'Spánek 7 hodin a víc (minulá noc)']]) {
     bod(text, !!dnesni[k], () => {
-      data.dny = [...data.dny.filter((x) => x.datum !== dnes), { ...dnesni, [k]: !dnesni[k] }];
+      data.dny = [...data.dny.filter((x) => x.datum !== dnes), { ...dnesni, [k]: !dnesni[k], ...(k === 'spanek' && { spanekH: null }) }];
       uloz(); kresliTyden();
     });
   }
@@ -1009,6 +1068,96 @@ function kresliRanoUpravy() {
   const otevrene = $('ranoUpravy').querySelector('details')?.open;
   upravy.open = !!otevrene;
   $('ranoUpravy').replaceChildren(upravy);
+}
+
+// ---------- návyky (Body OS) ----------
+const svg = (kod) => { const t = document.createElement('template'); t.innerHTML = kod; return t.content.firstChild; }; // jen pevné kresby, nikdy text od uživatele
+const PLAMEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.6 6.5 6 6.5 11.700a6.500 6.500 0 0 1-13 0c0-2.600 1.300-4.400 2.700-5.900.3 1.500 1 2.400 1.900 2.800C9.800 7.800 10.300 4.800 12 2.500z"/></svg>';
+const FAJFKA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.500"/><path d="M7.500 12.300l3 3 6-6.500"/></svg>';
+function serieEl(n, dnesHotovo) {
+  const s = el('span', `n-serie ${!n ? 'nula' : dnesHotovo ? 'dnes' : 'ceka'}`);
+  s.append(svg(PLAMEN), el('span', null, n));
+  s.setAttribute('role', 'img'); s.setAttribute('aria-label', `Série: ${n}${n && !dnesHotovo ? ', dnes ještě čeká' : ''}`);
+  return s;
+}
+function kresliNavyky() {
+  data.treninky ||= []; data.dny ||= [];
+  const dnes = den(), dnesni = dnesniDen(), c = mujCil(), p = prehled(data, dnes, c?.bilkovinyOd, navyky());
+  const fokus = document.activeElement?.dataset?.k;
+  const zmen = (zmeny) => { zmenDnes(zmeny()); uloz(); kresliNavyky(); };
+  const stiskni = (k, text, popis, trida, fn) => { const b = tl(text, trida, fn); b.dataset.k = k; if (popis) b.setAttribute('aria-label', popis); return b; };
+
+  // den: kruh, perfektní dny, posledních 7 dnů
+  const radekDne = el('div', 'n-den'), kruh = el('div', 'n-kruh'), popis = el('div', 'n-popis'), dny = el('div', 'n-dny');
+  const obvod = 2 * Math.PI * 28;
+  kruh.append(svg(`<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="n-draha" cx="32" cy="32" r="28"/>${p.dnes.hotovo ? `<circle class="n-oblouk" cx="32" cy="32" r="28" stroke-dasharray="${obvod * p.dnes.hotovo / p.dnes.z} ${obvod}"/>` : ''}</svg>`), el('span', null, `${p.dnes.hotovo}/${p.dnes.z}`));
+  const vRadu = el('span'); vRadu.append(serieEl(p.perfektnichDni, p.perfektniDnes), 'v řadě');
+  popis.append(el('b', null, 'Perfektní dny'), vRadu);
+  for (const x of p.tyden) {
+    const i = el('i', x.datum === dnes ? 'ted' : null), misto = el('span'), sloupec = el('u', x.hotovo ? 'ma' : null), wd = (zDne(x.datum).getDay() + 6) % 7;
+    sloupec.style.height = Math.max(8, 36 * x.hotovo / x.z) + 'px'; misto.append(sloupec); i.append(misto, DNY[wd][0]);
+    i.setAttribute('role', 'img'); i.setAttribute('aria-label', `${datumCz(x.datum)}: ${x.hotovo} z ${x.z}`);
+    dny.append(i);
+  }
+  radekDne.append(kruh, popis, dny);
+
+  // voda
+  const hrnku = dnesni.voda || 0, voda = p.navyky.find((n) => n.id === 'voda');
+  const radekVody = el('div', 'n-voda'), kolik = el('div'), popisVody = el('div', 'n-popis'), seg = el('div', 'n-hrnky');
+  const podVodou = el('span'); podVodou.append(serieEl(voda.serie, voda.hotovo), 'voda po 250 ml');
+  popisVody.append(podVodou);
+  kolik.append(el('div', 'n-kolik', `${hrnku} z ${HRNKU}`), popisVody);
+  const minus = stiskni('minus', '−', 'Ubrat hrnek vody', null, () => zmen(() => ({ voda: Math.max(0, (dnesniDen().voda || 0) - 1) })));
+  minus.disabled = !hrnku;
+  radekVody.append(kolik, minus, stiskni('plus', '+', 'Přidat hrnek vody', 'n-plus', () => zmen(() => ({ voda: Math.min(40, (dnesniDen().voda || 0) + 1) }))));
+  for (let i = 0; i < HRNKU; i++) seg.append(el('i', i < hrnku ? 'ano' : null));
+  $('bodyos').replaceChildren(radekDne, radekVody, seg);
+
+  // ostatní návyky
+  const spano = hodinSpanku(dnesni);
+  const spi = (h) => zmen(() => ({ spanekH: h || null, spanek: h >= SPANEK }));
+  const prepni = (k) => () => zmen(() => ({ [k]: !dnesniDen()[k] }));
+  const RADKY = {
+    bilkoviny: ['Bílkoviny', `${cz(p.bilkoviny)} z ${cz(c?.bilkovinyOd || 0)} g, počítá se z jídla`, () => ukaz('dnes')],
+    shake: ['Shake', 'v den tréninku', prepni('shake')],
+    kroky: ['Kroky', '10 000', prepni('kroky')],
+    spanek: ['Spánek', spano ? `${cz(spano, 1)} h, cíl aspoň ${SPANEK} h` : `aspoň ${SPANEK} h`, () => spi(hodinSpanku(dnesniDen()) >= SPANEK ? 0 : SPANEK)],
+    pohyb: p.odcviceno.length ? ['Pohyb', `Trénink ${p.odcviceno.join(', ')} hotový`, () => ukaz('trenink')] : ['Pohyb', `Trénink, nebo ${CILE[typCile(data.cile)].chuze.toLowerCase()}`, prepni('chuze')],
+  };
+  const box = $('nSeznam'); box.replaceChildren();
+  for (const n of p.navyky) {
+    if (n.id === 'voda') continue;
+    const [nazev, pozn, fn] = RADKY[n.id] || [n.nazev, '', () => zmen(() => { const s = dnesniDen().splneno || []; return { splneno: s.includes(n.nazev) ? s.filter((x) => x !== n.nazev) : [...s, n.nazev] }; })];
+    const r = el('div', 'n-radek'), b = stiskni(n.id, null, null, 'n-hlavni', fn), t = el('span');
+    t.append(el('b', null, nazev)); if (pozn) t.append(el('small', null, pozn));
+    if (n.hotovo) b.dataset.hotovo = '';
+    b.setAttribute('aria-label', `${nazev}${pozn ? ', ' + pozn : ''}: ${n.hotovo ? 'splněno' : 'nesplněno'}`);
+    b.append(svg(FAJFKA), t); r.append(b);
+    if (n.id === 'spanek') {
+      const ubrat = stiskni('spanek-', '−', 'Ubrat půl hodiny spánku', 'n-uprav', () => spi(Math.max(0, hodinSpanku(dnesniDen()) - 0.5)));
+      ubrat.disabled = !spano;
+      r.append(ubrat, stiskni('spanek+', '+', 'Přidat půl hodiny spánku', 'n-uprav', () => { const h = hodinSpanku(dnesniDen()); spi(h ? Math.min(16, h + 0.5) : SPANEK); }));
+    }
+    r.append(serieEl(n.serie, n.hotovo)); box.append(r);
+  }
+  if (!c) { const r = el('div', 'n-radek'), b = stiskni('profil', null, null, 'n-hlavni', () => ukaz('profil')), t = el('span'); t.append(el('b', null, 'Bílkoviny'), el('small', null, 'Vyplň profil a začnou se počítat z jídla')); b.append(t); r.append(b); box.prepend(r); }
+
+  // váha: stejná data jako v Měsíci a váze
+  const vahy = [...data.vahy].sort((a, b) => a.datum.localeCompare(b.datum)), prvni = vahy[0], posledni = vahy.at(-1);
+  const zmena = posledni && posledni !== prvni ? Math.round((posledni.kg - prvni.kg) * 10) / 10 : null;
+  $('nVahaTed').textContent = posledni ? `${cz(posledni.kg, 1)} kg${zmena === null ? '' : zmena ? `, ${zmena > 0 ? '↑' : '↓'} ${cz(Math.abs(zmena), 1)} od začátku` : ', beze změny'}` : '';
+  const dnu7 = poslednich7(dnes).map((d) => ({ d, kg: data.vahy.find((v) => v.datum === d)?.kg })), ma = dnu7.filter((x) => x.kg);
+  const graf = $('nGraf'); graf.replaceChildren();
+  if (!ma.length) graf.append(el('p', 'veta', 'Za posledních 7 dní tu není žádné vážení. Zapiš dnešní a začne se kreslit graf.'));
+  else {
+    const lo = Math.min(...ma.map((x) => x.kg)), hi = Math.max(...ma.map((x) => x.kg)), rozsah = Math.max(2, hi - lo), stred = (lo + hi) / 2;
+    const body = dnu7.flatMap((x, i) => (x.kg ? [[(i + 0.5) * 50, 48 - (x.kg - stred) / rozsah * 80]] : []));
+    graf.append(svg(`<svg viewBox="0 0 350 96" preserveAspectRatio="none" aria-hidden="true"><polyline points="${body.map((b) => b.join(',')).join(' ')}" fill="none" stroke="#14201c" stroke-width="2.500" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${body.map(([x, y]) => `<path d="M${x} ${y}h.01" stroke="#14201c" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`));
+    const popisky = el('div', 'n-popisky');
+    for (const x of dnu7) { const s = el('span', null, x.kg ? x.kg.toLocaleString('cs-CZ', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '–'); s.append(el('small', null, DNY[(zDne(x.d).getDay() + 6) % 7])); popisky.append(s); }
+    graf.append(popisky);
+  }
+  if (fokus) document.querySelector(`#navyky [data-k="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
 }
 
 // ---------- trenér ----------
@@ -1690,7 +1839,7 @@ for (const id of ['fotak', 'galerie']) {
 }
 
 // ---------- ovládání ----------
-const OBRAZOVKY = { trenink: () => kresliTrenink(), dnes: kresliDen, mesic: kresliMesic, lednice: () => {}, pokrok: () => kresliPokrok(), profil: kresliProfil };
+const OBRAZOVKY = { trenink: () => kresliTrenink(), dnes: kresliDen, navyky: () => kresliNavyky(), mesic: kresliMesic, lednice: () => {}, pokrok: () => kresliPokrok(), profil: kresliProfil };
 const V_JIDLE = ['dnes', 'mesic', 'lednice'];
 let obrazovka = 'trenink';
 function ukaz(obr) {
@@ -1743,6 +1892,14 @@ $('vahaForm').onsubmit = (e) => {
   zapisVahu(kg); $('vahaKg').value = ''; uloz(); kresliMesic();
 };
 
+$('nVahaForm').onsubmit = (e) => {
+  e.preventDefault();
+  const kg = vahaZTextu($('nVahaKg').value);
+  if (!kg) { $('nVahaStav').textContent = 'Zadej váhu od 25 do 300 kg, třeba 82,4 nebo 824.'; return; }
+  zapisVahu(kg); $('nVahaKg').value = ''; $('nVahaKg').blur(); uloz(); kresliNavyky();
+  $('nVahaStav').textContent = `Zapsáno ${cz(kg, 1)} kg.`;
+};
+
 // ukládá se hned při každé změně, ne až tlačítkem; prázdné pole se uloží jako nevyplněné
 function ulozProfil() {
   data.profil = { ...data.profil, pohlavi: $('pohlavi').value, vek: cis($('vek').value) || null, vyska: cis($('vyska').value) || null, aktivita: Number($('aktivita').value) };
@@ -1781,7 +1938,7 @@ $('verze').textContent = `Aktualizováno ${new Date(document.lastModified).toLoc
 $('aktualizovat').onclick = async () => {
   $('aktualizovat').disabled = true; $('verzeStav').textContent = 'Stahuju…';
   try {
-    for (const f of [location.href, 'logika.js', 'trenink.js', 'piktogramy.js', 'potraviny.js', 'supabase/zdroje.js']) {
+    for (const f of [location.href, 'logika.js', 'trenink.js', 'piktogramy.js', 'navyky.js', 'potraviny.js', 'supabase/zdroje.js']) {
       const r = await fetch(f, { cache: 'reload' });
       if (!r.ok) throw new Error();
     }
